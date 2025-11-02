@@ -1,0 +1,3176 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Synthwavegen</title>
+  <style>
+    @font-face{font-family:'VCROSDMono';src:url('./fonts/VCROSDMono.woff2') format('woff2');font-weight:normal;font-style:normal}
+    @font-face{font-family:'Mongule';src:url('./fonts/Mongule.woff2') format('woff2');font-weight:normal;font-style:normal}
+    @font-face{font-family:'Outrun future';src:url('./fonts/Outrun-future.woff2') format('woff2');font-weight:normal;font-style:normal}
+    @font-face{font-family:'Neonsign';src:url('./fonts/Neonsign.woff2') format('woff2');font-weight:normal;font-style:normal}
+
+    :root {
+      --sidebar-width: 480px;
+      --primary-color: #ff00ff;
+      --background-color: #1a1a1a;
+      --text-color: #fff;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--background-color);
+      color: var(--text-color);
+      font-family: VCROSDMono, Courier, monospace;
+      font-size: 13px;
+    }
+
+    .main-container {
+      display: flex;
+      height: 100%;
+      width: 100%;
+    }
+
+    #canvas-container {
+      flex-grow: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #canvas-container.crt-effect::after {
+      content: ' ';
+      display: block;
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: 
+        linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      background-size: 100% 4px, 3px 100%;
+      z-index: 2;
+      pointer-events: none;
+      opacity: var(--scanline-opacity, 0.2);
+    }
+
+    #canvas-container.crt-effect canvas {
+      filter: 
+        blur(var(--blur-amount, 0.5px));
+    }
+
+    canvas {
+	  display: block;
+	  width: 100vw;
+	  height: 100vh;
+	  object-fit: cover;
+	  border-radius: 40px;
+	  border: 10px solid black;
+	  box-sizing: border-box;
+	  overflow: hidden;
+	}
+
+    #sidebar {
+      width: var(--sidebar-width);
+      background: #1a1a1a;
+      padding: 25px;
+      box-sizing: border-box;
+      overflow-y: auto;
+      overflow-x: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .control-section {
+      margin-bottom: 20px;
+	  box-shadow: 
+        0 0 10px rgba(255, 0, 255, 0.3),
+        0 0 20px rgba(255, 0, 255, 0.2),
+        0 0 30px rgba(255, 0, 255, 0.1);
+    }
+
+    .control-section.highlighted {
+      background: #252525;
+      padding: 15px;
+      border-radius: 5px;
+      border: 2px solid var(--primary-color);
+    }
+
+    .section-header {
+      margin: 0 0 10px 0;
+      border-bottom: 1px solid var(--primary-color);
+      padding-bottom: 5px;
+      color: var(--primary-color);
+      cursor: pointer;
+      user-select: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-shadow: 
+        0 0 5px rgba(255, 0, 255, 0.8),
+        0 0 10px rgba(255, 0, 255, 0.6),
+        0 0 15px rgba(255, 0, 255, 0.4);
+    }
+
+    .section-header::after {
+      content: '▼';
+      font-size: 12px;
+      transition: transform 0.3s;
+    }
+
+    .section-header.collapsed::after {
+      transform: rotate(-90deg);
+    }
+
+    .section-content {
+      overflow: hidden;
+    }
+
+    .section-content.collapsed {
+      display: none;
+    }
+
+    .separator {
+      height: 2px;
+      min-height: 2px;
+      background: var(--primary-color);
+      margin: 20px 0 20px 0;
+      flex-shrink: 0;
+	  box-shadow: 
+        0 0 10px rgba(255, 0, 255, 0.3),
+        0 0 20px rgba(255, 0, 255, 0.2),
+        0 0 30px rgba(255, 0, 255, 0.1);
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+    }
+
+    input[type="color"] {
+      width: 100%;
+      height: 30px;
+      border: none;
+      cursor: pointer;
+    }
+
+    input[type="checkbox"] {
+      cursor: pointer;
+    }
+
+    input[type="file"] {
+      width: 100%;
+      padding: 5px;
+      background: #333;
+      color: var(--text-color);
+      border: 1px solid var(--primary-color);
+      font-family: VCROSDMono, Courier, monospace;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    #playlist {
+      max-height: 150px;
+      overflow-y: auto;
+      background: #0d0d0d;
+      border: 1px solid var(--primary-color);
+      margin-top: 5px;
+    }
+
+    .playlist-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      padding: 5px;
+      cursor: pointer;
+      gap: 10px;
+    }
+
+    .playlist-item-name {
+      flex: 1;
+      word-wrap: break-word;
+      word-break: break-word;
+      overflow-wrap: break-word;
+      line-height: 1.2;
+      min-width: 0;
+    }
+
+    .playlist-item-duration {
+      flex-shrink: 0;
+      font-size: 10px;
+      opacity: 0.7;
+      white-space: nowrap;
+      align-self: center;
+    }
+
+    #current-track {
+      padding: 10px;
+      background: #252525;
+      color: var(--primary-color);
+      text-align: center;
+      margin: 10px 0;
+      font-weight: bold;
+      text-shadow: 
+        0 0 5px rgba(255, 0, 255, 0.8),
+        0 0 10px rgba(255, 0, 255, 0.6),
+        0 0 15px rgba(255, 0, 255, 0.4);
+    }
+
+    .player-controls {
+      display: grid;
+      grid-template-columns: 1fr 0.5fr 0.5fr 1fr;
+      gap: 5px;
+      margin: 10px 0;
+    }
+
+    .player-controls button {
+      font-size: 14px;
+      padding: 8px;
+    }
+    
+    .player-controls button.nav-btn {
+      padding: 8px 4px;
+      font-size: 14px;
+    }
+
+    textarea {
+      width: 100%;
+      padding: 5px;
+      background: #333;
+      color: var(--text-color);
+      border: 1px solid var(--primary-color);
+      font-family: VCROSDMono, Courier, monospace;
+      font-size: 13px;
+      resize: vertical;
+      min-height: 40px;
+      max-height: 120px;
+      overflow-y: auto;
+      box-sizing: border-box;
+    }
+
+    select {
+      width: 100%;
+      padding: 5px;
+      background: #333;
+      color: var(--text-color);
+      border: 1px solid var(--primary-color);
+      cursor: pointer;
+      font-family: VCROSDMono, Courier, monospace;
+      font-size: 13px;
+    }
+
+    .color-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 5px;
+      margin-bottom: 10px;
+    }
+
+    .preset-section {
+      margin-top: auto;
+      margin-bottom: 15px;
+    }
+    
+    .preset-section label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--primary-color);
+      text-shadow: 
+        0 0 5px rgba(255, 0, 255, 0.8),
+        0 0 10px rgba(255, 0, 255, 0.6);
+    }
+    
+    .preset-controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+      margin-top: 10px;
+    }
+
+    .button-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    button {
+      background: var(--primary-color);
+      color: rgba(255, 255, 255, 0.8);
+      border: none;
+      padding: 10px;
+      cursor: pointer;
+      font-family: VCROSDMono, Courier, monospace;
+      font-weight: bold;
+      font-size: 16px;
+      transition: background 0.3s, box-shadow 0.3s;
+      box-shadow: 
+        0 0 10px rgba(255, 0, 255, 0.6),
+        0 0 20px rgba(255, 0, 255, 0.4),
+        0 0 30px rgba(255, 0, 255, 0.2);
+    }
+
+    button:hover {
+      background: #ff80ff;
+      box-shadow: 
+        0 0 15px rgba(255, 0, 255, 0.8),
+        0 0 30px rgba(255, 0, 255, 0.6),
+        0 0 45px rgba(255, 0, 255, 0.4);
+    }
+
+    #code-modal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.8);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+    }
+
+    #code-container {
+      width: 80%;
+      height: 80%;
+      background: #1e1e1e;
+      border: 2px solid var(--primary-color);
+      position: relative;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    
+    #code-container-header {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    #code-content {
+      width: 100%;
+      height: calc(100% - 40px);
+      overflow: auto;
+      white-space: pre-wrap;
+      background: #0d0d0d;
+      color: #d4d4d4;
+      padding: 10px;
+      box-sizing: border-box;
+    }
+
+    .toast-message {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary-color);
+      color: var(--background-color);
+      padding: 10px 20px;
+      border-radius: 5px;
+      z-index: 2000;
+      display: none;
+    }
+
+    /* ========== SIDEBAR TOGGLE ========== */
+    #sidebar.sidebar-hidden {
+      transform: translateX(100%);
+    }
+
+    #hide-sidebar-btn {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      transform: translateY(-50%);
+      padding: 40px 4px;
+      font-size: 0;
+      z-index: 1;
+      background: var(--primary-color);
+      border: none;
+      border-radius: 0 3px 3px 0;
+      width: 10px;
+      transition: background 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #hide-sidebar-btn::after {
+      content: '';
+      position: absolute;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 6px 0 6px 4px;
+      border-color: transparent transparent transparent var(--background-color);
+      transition: border-left-color 0.3s;
+    }
+
+    #hide-sidebar-btn:hover {
+      background: #ff80ff;
+    }
+
+    #hide-sidebar-btn:hover::after {
+      border-left-color: var(--background-color);
+    }
+
+    #sidebar-trigger {
+      position: fixed;
+      right: 0;
+      top: 0;
+      width: 15px;
+      height: 100%;
+      background: transparent;
+      z-index: 5;
+      display: none;
+      cursor: pointer;
+    }
+
+    #sidebar-trigger.active {
+      display: block;
+    }
+
+    #sidebar-trigger:hover {
+      background: rgba(255, 0, 255, 0.1);
+    }
+
+    #show-sidebar-btn {
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      padding: 40px 4px;
+      font-size: 0;
+      background: var(--primary-color);
+      border: none;
+      border-radius: 3px 0 0 3px;
+      width: 10px;
+      opacity: 0;
+      transition: opacity 0.3s, background 0.3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #show-sidebar-btn::after {
+      content: '';
+      position: absolute;
+      width: 0;
+      height: 0;
+      border-style: solid;
+      border-width: 6px 4px 6px 0;
+      border-color: transparent var(--background-color) transparent transparent;
+      transition: border-right-color 0.3s;
+    }
+
+    #sidebar-trigger:hover #show-sidebar-btn {
+      opacity: 1;
+    }
+
+    #show-sidebar-btn:hover {
+      background: #ff80ff;
+    }
+
+    #show-sidebar-btn:hover::after {
+      border-right-color: var(--background-color);
+    }
+
+    @media (max-width: 768px) {
+      .main-container {
+        flex-direction: column;
+      }
+      #sidebar {
+        width: 100%;
+        height: 40%;
+        border-top: 2px solid var(--primary-color);
+      }
+      #sidebar.sidebar-hidden {
+        transform: translateY(100%);
+      }
+      #canvas-container {
+        height: 60%;
+      }
+      #hide-sidebar-btn {
+        top: 0;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 4px 40px;
+        width: auto;
+        height: 10px;
+        border-radius: 0 0 3px 3px;
+      }
+      
+      #hide-sidebar-btn::after {
+        border-width: 4px 6px 0 6px;
+        border-color: var(--background-color) transparent transparent transparent;
+        transition: border-top-color 0.3s;
+      }
+      
+      #hide-sidebar-btn:hover::after {
+        border-top-color: var(--background-color);
+        border-left-color: transparent;
+      }
+      
+      #sidebar-trigger {
+        width: 100%;
+        height: 20px;
+        top: auto;
+        bottom: 0;
+      }
+      
+      #show-sidebar-btn {
+        position: absolute;
+        top: 0;
+        left: 50%;
+        right: auto;
+        transform: translateX(-50%);
+        padding: 4px 40px;
+        width: auto;
+        height: 10px;
+        border-radius: 3px 3px 0 0;
+      }
+      
+      #show-sidebar-btn::after {
+        border-width: 0 6px 4px 6px;
+        border-color: transparent transparent var(--background-color) transparent;
+        transition: border-bottom-color 0.3s;
+      }
+      
+      #show-sidebar-btn:hover::after {
+        border-bottom-color: var(--background-color);
+        border-right-color: transparent;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="main-container">
+    <div id="canvas-container"></div>
+    <div id="sidebar"></div>
+  </div>
+  <div id="sidebar-trigger">
+    <button id="show-sidebar-btn"></button>
+  </div>
+  <div id="code-modal">
+    <div id="code-container">
+      <div id="code-container-header">
+        <button id="copy-code-btn">Copy Code</button>
+        <button id="close-modal-btn">Close</button>
+      </div>
+      <pre id="code-content"></pre>
+    </div>
+  </div>
+  <div id="save-preset-modal" style="display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.8); z-index: 1000; align-items: center; justify-content: center;">
+    <div style="background: #1a1a1a; padding: 30px; border: 2px solid var(--primary-color); border-radius: 5px; max-width: 400px; box-shadow: 0 0 20px rgba(255,0,255,0.5);">
+      <h3 style="margin: 0 0 20px 0; color: var(--primary-color); text-shadow: 0 0 10px rgba(255,0,255,0.8);">Save Custom Preset</h3>
+      <label for="preset-name-input" style="display: block; margin-bottom: 10px;">Preset Name:</label>
+      <input type="text" id="preset-name-input" placeholder="My Custom Preset" style="width: 100%; padding: 10px; background: #333; color: #fff; border: 1px solid var(--primary-color); font-family: VCROSDMono, Courier, monospace; box-sizing: border-box; margin-bottom: 20px;">
+      <div style="display: flex; gap: 10px;">
+        <button id="confirm-save-preset-btn" style="flex: 1;">Save</button>
+        <button id="cancel-save-preset-btn" style="flex: 1;">Cancel</button>
+      </div>
+    </div>
+  </div>
+  <div class="toast-message" id="toast">Code copied to clipboard!</div>
+  <script id="main-script">
+    // ========== CONFIG ==========
+    const CONFIG = {
+      grid: { 
+        rows: 30, cols: 60, spacing: 40, speed: 0.5, 
+        depthLimit: -300, mountainHeight: 30, 
+        mountainCurveExponent: 1, mountainSharpness: 2, lineWidth: 2,
+        mountainFreq1: 0.4, mountainRandInfluence1: 10,
+        mountainFreq2: 0.23, mountainRandInfluence2: 7,
+        peak1Influence: 0.7,
+        color1: '#fa00be', color2: '#8800ff', color3: '#3200fa',
+        gradientIntensity: 1, gradientPosition: 0, patternLength: 250, gradientRotation: 0
+      },
+      sun: { 
+        radius: 200, shadowBlur: 200, positionY: 0, positionZ: 0, 
+        color1: '#ffd700', color2: '#ff6600', color3: '#c80064',
+        gradientIntensity: 1, gradientPosition: 0, gradientRotation: 0,
+        haze: {
+          enabled: false,
+          bands: 10,
+          bandThickness: 0.02,
+          bandThicknessMode: 'uniform',
+          bandThicknessGrowth: 1,
+          bandSpacingGrowth: 1,
+          bandSpacingMode: 'exponential',
+          bandDirection: 'top',
+          offset: 0,
+          rotation: 0,
+          opacity: 0.5,
+          color1: '#000000',
+          color2: '#640032',
+          color3: '#000000',
+          gradientIntensity: 1,
+          gradientPosition: 0,
+          gradientRotation: 0,
+          animateEnabled: true,
+          animateSpeed: 0.2
+        }
+      },
+      background: {
+        color1: '#000000', color2: '#640032', color3: '#000000',
+        gradientIntensity: 1, gradientPosition: 0, gradientRotation: 0
+      },
+      perspective: { 
+        factor: 300, fillOpacityDivisor: 50, strokeOpacityDivisor: 200 
+      },
+      camera: { offsetX: 0, offsetY: 0, rotation: 0, curvature: 0, curvatureDepth: 0 },
+      dawnMode: { 
+        sunsetDuration: 15, returnDuration: 15, sunriseDuration: 15 
+      },
+      crtEffect: {
+        enabled: true, 
+		scanlineOpacity: 1, 
+		blurAmount: 0.5, 
+		flickerIntensity: 100
+      },
+      glitchEffect: {
+        enableTopText: false,
+        enableBottomText: false,
+        enablePlayerText: false,
+        randomChoice: false,
+        intensity: 50,
+        speed: 3,
+        rgbOffset: 3,
+        distortionAmount: 10,
+        frequency: 30
+      },
+      topText: {
+        enabled: true,
+        text: 'SYNTHWAVE',
+        font: 'Mongule',
+        fontSize: 200,
+        positionX: 0,
+        positionY: -300,
+        rotation: 0,
+        color1: '#ff00ff',
+        color2: '#00ffff',
+        color3: '#ff00ff',
+        gradientIntensity: 1,
+        gradientPosition: 0,
+        gradientRotation: 0,
+        glowIntensity: 50,
+        shadowEnabled: false,
+        shadowOffsetX: 5,
+        shadowOffsetY: 5,
+        renderLayer: 'front-ui',
+        transformMode: 'fixed'
+      },
+      bottomText: {
+        enabled: true,
+        text: 'Generator',
+        font: 'Neonsign',
+        fontSize: 120,
+        positionX: 0,
+        positionY: -250,
+        rotation: -5,
+        color1: '#008000',
+        color2: '#ffffff',
+        color3: '#ff0000',
+        gradientIntensity: 0.3,
+        gradientPosition: 0,
+        gradientRotation: 5,
+        glowIntensity: 50,
+        shadowEnabled: false,
+        shadowOffsetX: 5,
+        shadowOffsetY: 5,
+        renderLayer: 'front-ui',
+        transformMode: 'fixed'
+      },
+      playerText: {
+        fontSize: 48,
+        opacity: 0.8,
+        rotation: 0,
+        positionX: 0,
+        positionY: 0,
+        glowIntensity: 0,
+        maxWidth: 1400,
+        renderLayer: 'front-ui',
+        transformMode: 'fixed'
+      },
+      player: {
+        enabled: false,
+        shuffle: false,
+        volume: 0.7
+      }
+    };
+
+    // ========== PRESETS ==========
+    const PRESETS = {
+      'Default': JSON.parse(JSON.stringify(CONFIG))
+    };
+
+    // ========== STATE ==========
+    const state = { 
+      canvas: null, ctx: null, width: 1920, height: 1080,
+      animationId: null, points: [], gridOffset: 0,
+      sunGradient: null, bgGradient: null,
+      needsGridRebuild: false, needsSunUpdate: false, needsBgUpdate: false,
+      randomPattern: [], totalDistance: 0,
+      dawnMode: false, dawnPhase: 0, dawnStartTime: 0, 
+      dawnInitialValues: {}, dawnPhaseStartValues: {},
+      hazeAnimationOffset: 0,
+      audio: null,
+      playlist: [],
+      currentTrackIndex: 0,
+      isPlaying: false,
+      consecutiveErrors: 0,
+      glitchTime: 0,
+      glitchRandomTarget: null,
+      glitchRandomLastChange: 0
+    };
+
+    // Store original config for reset functionality
+    let originalConfig = null;
+
+    // ========== UTILITY FUNCTIONS ==========
+    function lerp(start, end, t) {
+      return start + (end - start) * t;
+    }
+
+    function hexToRgb(hex) {
+      if (typeof hex !== 'string') {
+        console.warn(`Invalid color input: not a string.`, hex);
+        return { r: 255, g: 0, b: 255 }; // Default to magenta
+      }
+      const result = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex);
+      if (!result) {
+        console.warn(`Invalid hex color: ${hex}. Defaulting to magenta.`);
+        return { r: 255, g: 0, b: 255 }; // Default to magenta
+      }
+      return {
+        r: parseInt(result[1], 16),
+        g: parseInt(result[2], 16),
+        b: parseInt(result[3], 16)
+      };
+    }
+
+    function getPerspectiveScale(z) { 
+      return CONFIG.perspective.factor / (CONFIG.perspective.factor + z); 
+    }
+
+    function getFillOpacity(z) {
+      return Math.max(0, -z / CONFIG.perspective.fillOpacityDivisor);
+    }
+
+    function getStrokeOpacity(z) {
+      return Math.max(0, -z / CONFIG.perspective.strokeOpacityDivisor);
+    }
+
+    function calculateGrowth(mode, baseValue, growthFactor, iteration, multiplier = 1) {
+      const base = baseValue * multiplier;
+      
+      if (mode === 'linear') {
+        // Linear: add increment each iteration
+        return base + (growthFactor * multiplier * iteration);
+      } else if (mode === 'exponential') {
+        // Exponential: multiply by factor each iteration
+        return base * Math.pow(growthFactor, iteration);
+      }
+      // Uniform: always return base
+      return base;
+    }
+
+    function flattenConfig(obj, prefix = '') {
+      const result = {};
+      for (const key in obj) {
+        const fullKey = prefix ? `${prefix}.${key}` : key;
+        if (typeof obj[key] === 'object' && obj[key] !== null && !Array.isArray(obj[key])) {
+          Object.assign(result, flattenConfig(obj[key], fullKey));
+        } else {
+          result[fullKey] = obj[key];
+        }
+      }
+      return result;
+    }
+
+    function createThreeColorGradient(ctx, x1, y1, x2, y2, color1, color2, color3, opacity = 1, rotation = 0) {
+      // Calculate center and apply rotation
+      const centerX = (x1 + x2) / 2;
+      const centerY = (y1 + y2) / 2;
+      const length = Math.sqrt(Math.pow(x2 - x1, 2) + Math.pow(y2 - y1, 2));
+      const angle = (rotation * Math.PI) / 180;
+      
+      const halfLength = length / 2;
+      const rotX1 = centerX - halfLength * Math.sin(angle);
+      const rotY1 = centerY - halfLength * Math.cos(angle);
+      const rotX2 = centerX + halfLength * Math.sin(angle);
+      const rotY2 = centerY + halfLength * Math.cos(angle);
+      
+      const gradient = ctx.createLinearGradient(rotX1, rotY1, rotX2, rotY2);
+      const c1 = hexToRgb(color1);
+      const c2 = hexToRgb(color2);
+      const c3 = hexToRgb(color3);
+      
+      gradient.addColorStop(0, `rgba(${c1.r}, ${c1.g}, ${c1.b}, ${opacity})`);
+      gradient.addColorStop(0.5, `rgba(${c2.r}, ${c2.g}, ${c2.b}, ${opacity})`);
+      gradient.addColorStop(1, `rgba(${c3.r}, ${c3.g}, ${c3.b}, ${opacity})`);
+      return gradient;
+    }
+
+    // ========== MOUNTAIN HEIGHT CALCULATION ==========
+    function generateRandomPattern() {
+      state.randomPattern = [];
+      for (let j = 0; j < CONFIG.grid.cols; j++) {
+        state.randomPattern.push(Math.random());
+      }
+    }
+
+    function getMountainHeight(colIndex, z) {
+      const { patternLength, mountainCurveExponent, mountainSharpness, mountainHeight, cols,
+              mountainFreq1, mountainRandInfluence1, mountainFreq2, mountainRandInfluence2, peak1Influence } = CONFIG.grid;
+
+      const continuousRow = (-z / 10) % patternLength;
+      const dist = Math.abs(colIndex - cols / 2);
+      const curve = Math.pow(dist, mountainCurveExponent * 2);
+      const baseRandom = state.randomPattern[colIndex] || Math.random();
+      
+      const peak1 = Math.pow(Math.abs(Math.sin(continuousRow * mountainFreq1 + baseRandom * mountainRandInfluence1)), mountainSharpness);
+      const peak2 = Math.pow(Math.abs(Math.cos(continuousRow * mountainFreq2 + baseRandom * mountainRandInfluence2)), mountainSharpness);
+      
+      const peak2Influence = 1 - peak1Influence;
+      const rowVariation = peak1 * peak1Influence + peak2 * peak2Influence;
+      
+      return (baseRandom * peak2Influence + rowVariation * peak1Influence) * -curve + mountainHeight;
+    }
+
+    // ========== COLOR GRADIENT ==========
+    function getStrokeColor(z, x = 0) {
+      const rotation = CONFIG.grid.gradientRotation;
+      const gradientPosition = CONFIG.grid.gradientPosition;
+      
+      // Apply rotation to gradient calculation
+      let adjustedZ;
+      if (rotation !== 0) {
+        const angle = (rotation * Math.PI) / 180;
+        adjustedZ = z * Math.cos(angle) + x * Math.sin(angle);
+      } else {
+        adjustedZ = z;
+      }
+      
+      adjustedZ = adjustedZ - gradientPosition;
+      const factor = Math.max(0, Math.min(1, (-adjustedZ / 300) * CONFIG.grid.gradientIntensity));
+      const c1 = hexToRgb(CONFIG.grid.color1);
+      const c2 = hexToRgb(CONFIG.grid.color2);
+      const c3 = hexToRgb(CONFIG.grid.color3);
+      
+      let r, g, b;
+      if (factor < 0.5) {
+        const t = factor * 2;
+        r = c1.r + (c2.r - c1.r) * t;
+        g = c1.g + (c2.g - c1.g) * t;
+        b = c1.b + (c2.b - c1.b) * t;
+      } else {
+        const t = (factor - 0.5) * 2;
+        r = c2.r + (c3.r - c2.r) * t;
+        g = c2.g + (c3.g - c2.g) * t;
+        b = c2.b + (c3.b - c2.b) * t;
+      }
+      
+      const alpha = getStrokeOpacity(z);
+      return `rgba(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)}, ${alpha})`;
+    }
+
+    // ========== CANVAS SETUP ==========
+    function initCanvas() { 
+      state.canvas = document.createElement('canvas'); 
+      state.canvas.width = state.width; 
+      state.canvas.height = state.height; 
+      state.ctx = state.canvas.getContext('2d'); 
+      updateCameraTransform(); 
+      document.getElementById('canvas-container').appendChild(state.canvas); 
+    }
+
+    function updateCameraTransform() { 
+      state.ctx.setTransform(1, 0, 0, 1, 0, 0); 
+      state.ctx.translate(
+        state.width / 2 + CONFIG.camera.offsetX, 
+        state.height / 2 + CONFIG.camera.offsetY
+      );
+      state.ctx.rotate((CONFIG.camera.rotation * Math.PI) / 180);
+    }
+
+    // ========== GRID MANAGEMENT ==========
+    function createGrid() { 
+      generateRandomPattern();
+      state.points = [];
+      state.totalDistance = 0;
+      
+      for (let i = 0; i < CONFIG.grid.rows; i++) { 
+        const row = [];
+        const z = -i * 10;
+        for (let j = 0; j < CONFIG.grid.cols; j++) { 
+          row.push({ 
+            x: j * CONFIG.grid.spacing, 
+            y: getMountainHeight(j, z), 
+            z: z 
+          }); 
+        }
+        state.points.push(row);
+      }
+      state.gridOffset = CONFIG.grid.cols * CONFIG.grid.spacing / 2; 
+      state.needsGridRebuild = false; 
+    }
+
+    function updateGrid() {
+      state.totalDistance += CONFIG.grid.speed;
+      
+      for (let i = 0; i < state.points.length; i++) { 
+        let rowPassed = false; 
+        for (let j = 0; j < state.points[0].length; j++) { 
+          state.points[i][j].z -= CONFIG.grid.speed;
+          if (state.points[i][j].z < CONFIG.grid.depthLimit) { 
+            rowPassed = true; 
+          } 
+        } 
+        if (rowPassed) { 
+          const row = state.points.pop();
+          const newZ = state.points[0][0].z + 10;
+          for (let k = 0; k < row.length; k++) { 
+            row[k].z = newZ;
+            row[k].y = getMountainHeight(k, -state.totalDistance - newZ); 
+          } 
+          state.points.unshift(row); 
+        } 
+      } 
+    }
+
+    // ========== GRADIENT CREATION ==========
+    function createSunGradient() {
+      const { positionY, positionZ, radius, gradientIntensity, gradientPosition, color1, color2, color3, gradientRotation } = CONFIG.sun;
+      const top = (positionZ + gradientPosition) - radius * gradientIntensity;
+      const bottom = (positionZ + gradientPosition) + radius * gradientIntensity;
+      
+      state.sunGradient = createThreeColorGradient(state.ctx, positionY, top, positionY, bottom, color1, color2, color3, 1, gradientRotation);
+      state.needsSunUpdate = false;
+    }
+
+    function createBgGradient() {
+      const { gradientIntensity, gradientPosition, color1, color2, color3, gradientRotation } = CONFIG.background;
+      const range = state.height;
+      const center = gradientPosition - CONFIG.camera.offsetY;
+      const top = center - (range / 2) * gradientIntensity;
+      const bottom = center + (range / 2) * gradientIntensity;
+      
+      state.bgGradient = createThreeColorGradient(state.ctx, 0, top, 0, bottom, color1, color2, color3, 1, gradientRotation);
+      state.needsBgUpdate = false;
+    }
+
+    // ========== DAWN MODE ==========
+    function updateDawnMode() {
+      if (!state.dawnMode) return;
+
+      const now = Date.now();
+      const elapsed = (now - state.dawnStartTime) / 1000;
+
+      let phase = state.dawnPhase;
+      let t = 0;
+      let targets = {};
+      let duration = 0;
+
+      const captureStartValues = () => {
+        state.dawnPhaseStartValues = {
+          'camera.offsetY': CONFIG.camera.offsetY,
+          'sun.radius': CONFIG.sun.radius,
+          'sun.shadowBlur': CONFIG.sun.shadowBlur,
+          'sun.positionZ': CONFIG.sun.positionZ,
+          'sun.positionY': CONFIG.sun.positionY,
+          'perspective.strokeOpacityDivisor': CONFIG.perspective.strokeOpacityDivisor
+        };
+      };
+
+      if (phase === 0) {
+        duration = CONFIG.dawnMode.sunsetDuration;
+        t = Math.min(elapsed / duration, 1);
+        targets = {
+          'camera.offsetY': -300, 'sun.radius': 50, 'sun.shadowBlur': 50,
+          'sun.positionZ': 200, 'sun.positionY': 0, 'perspective.strokeOpacityDivisor': 500
+        };
+        if (t >= 1) {
+          state.dawnPhase = 1;
+          state.dawnStartTime = now;
+          captureStartValues();
+        }
+      } else if (phase === 1) {
+        duration = CONFIG.dawnMode.returnDuration;
+        t = Math.min(elapsed / duration, 1);
+        targets = {
+          'camera.offsetY': state.dawnInitialValues['camera.offsetY'] || 0,
+          'sun.radius': state.dawnInitialValues['sun.radius'] || 200,
+          'sun.shadowBlur': state.dawnInitialValues['sun.shadowBlur'] || 200,
+          'sun.positionZ': state.dawnInitialValues['sun.positionZ'] || 0,
+          'sun.positionY': state.dawnInitialValues['sun.positionY'] || 0,
+          'perspective.strokeOpacityDivisor': state.dawnInitialValues['perspective.strokeOpacityDivisor'] || 200
+        };
+        if (t >= 1) {
+          state.dawnPhase = 2;
+          state.dawnStartTime = now;
+          captureStartValues();
+        }
+      } else if (phase === 2) {
+        duration = CONFIG.dawnMode.sunriseDuration;
+        t = Math.min(elapsed / duration, 1);
+        targets = {
+          'camera.offsetY': 300, 'perspective.strokeOpacityDivisor': 100, 
+          'sun.radius': 400, 'sun.shadowBlur': 500,
+          'sun.positionZ': -500, 'sun.positionY': 0
+        };
+        if (t >= 1) {
+          state.dawnPhase = 3;
+          state.dawnStartTime = now;
+          captureStartValues();
+        }
+      } else if (phase === 3) {
+        duration = CONFIG.dawnMode.returnDuration;
+        t = Math.min(elapsed / duration, 1);
+        targets = {
+          'camera.offsetY': state.dawnInitialValues['camera.offsetY'] || 0,
+          'sun.radius': state.dawnInitialValues['sun.radius'] || 200,
+          'sun.shadowBlur': state.dawnInitialValues['sun.shadowBlur'] || 200,
+          'sun.positionZ': state.dawnInitialValues['sun.positionZ'] || 0,
+          'sun.positionY': state.dawnInitialValues['sun.positionY'] || 0,
+          'perspective.strokeOpacityDivisor': state.dawnInitialValues['perspective.strokeOpacityDivisor'] || 200
+        };
+        if (t >= 1) {
+          state.dawnPhase = 0;
+          state.dawnStartTime = now;
+          captureStartValues();
+        }
+      }
+
+      const changes = {};
+      for (const [key, targetValue] of Object.entries(targets)) {
+        const startValue = state.dawnPhaseStartValues[key];
+        if (startValue !== undefined) {
+          changes[key] = lerp(startValue, targetValue, t);
+        }
+      }
+      
+      applyConfig(changes);
+    }
+
+    // ========== RENDERING ==========
+    function renderSun() {
+      const { positionY, positionZ, radius, shadowBlur, haze } = CONFIG.sun;
+
+      state.ctx.save();
+
+      // Draw the sun itself
+      state.ctx.beginPath();
+      state.ctx.arc(positionY, positionZ, radius, 0, Math.PI * 2);
+      state.ctx.closePath();
+      state.ctx.shadowColor = "orange";
+      state.ctx.shadowBlur = shadowBlur;
+      state.ctx.fillStyle = state.sunGradient;
+      state.ctx.fill();
+      state.ctx.shadowBlur = 0;
+
+      // Apply haze effect if enabled
+      if (haze.enabled) {
+        state.ctx.save();
+        
+        // Clip to sun circle
+        state.ctx.beginPath();
+        state.ctx.arc(positionY, positionZ, radius, 0, Math.PI * 2);
+        state.ctx.clip();
+        
+        // Rotate around sun center
+        state.ctx.translate(positionY, positionZ);
+        state.ctx.rotate((haze.rotation * Math.PI) / 180);
+        state.ctx.translate(-positionY, -positionZ);
+        
+        // Apply animation offset
+        const animOffset = haze.animateEnabled ? state.hazeAnimationOffset : 0;
+        
+        // Calculate proper haze dimensions based on sun radius
+        const hazeRadiusMultiplier = Math.max(haze.bands * haze.bandThickness * 2, radius * 0.2);
+        
+        const startY = haze.bandDirection === 'down' 
+          ? positionZ - radius + haze.offset + animOffset
+          : positionZ + radius - haze.offset - animOffset;
+        
+        const direction = haze.bandDirection === 'down' ? 1 : -1;
+        let currentY = startY;
+        let currentSpacing = 0;
+
+        // Create gradient for bands based on sun radius
+        const hazeGradientTop = positionZ + haze.gradientPosition - radius * haze.gradientIntensity;
+        const hazeGradientBottom = positionZ + haze.gradientPosition + radius * haze.gradientIntensity;
+        const hazeGradient = createThreeColorGradient(
+          state.ctx, positionY, hazeGradientTop, positionY, hazeGradientBottom, 
+          haze.color1, haze.color2, haze.color3, haze.opacity, haze.gradientRotation
+        );
+
+        // Draw extra bands when animating for seamless loop
+        const totalBands = haze.animateEnabled ? haze.bands + 50 : haze.bands;
+        
+        for (let i = 0; i < totalBands; i++) {
+          const bandEnd = haze.bandDirection === 'down' ? positionZ + radius : positionZ - radius;
+          if ((direction > 0 && currentY >= bandEnd) || (direction < 0 && currentY <= bandEnd)) break;
+
+          const thickness = calculateGrowth(haze.bandThicknessMode, haze.bandThickness, haze.bandThicknessGrowth, i, radius);
+          
+          state.ctx.fillStyle = hazeGradient;
+          state.ctx.fillRect(positionY - radius, currentY, radius * 2, thickness);
+          
+          currentY += direction * thickness;
+          
+          currentSpacing = calculateGrowth(haze.bandSpacingMode, haze.bandSpacingGrowth * 0.1, haze.bandSpacingGrowth, i, radius);
+          currentY += direction * currentSpacing;
+        }
+        
+        state.ctx.restore();
+      }
+
+      state.ctx.restore();
+    }
+
+    // ========== AUDIO PLAYER ==========
+    function initAudio() {
+      state.audio = new Audio();
+      state.audio.volume = CONFIG.player.volume;
+      
+      state.audio.addEventListener('ended', () => {
+        nextTrack();
+      });
+
+      state.audio.addEventListener('error', (e) => {
+        console.error(`Audio Playback Error for track: ${state.playlist[state.currentTrackIndex]?.name}. Skipping to next.`, e);
+        
+        state.consecutiveErrors++;
+        
+        // Stop after 5 consecutive errors to prevent infinite loop
+        if (state.consecutiveErrors >= 5) {
+          console.error('Too many consecutive audio errors. Stopping playback.');
+          state.isPlaying = false;
+          updatePlayButton();
+          alert('Unable to play tracks. Please check that the audio files are accessible.');
+          return;
+        }
+        
+        // Skip to next track
+        nextTrack();
+      });
+    }
+
+    function loadTrack(index) {
+      if (!state.playlist[index]) return;
+      state.currentTrackIndex = index;
+      state.audio.src = state.playlist[index].url;
+      updateTrackDisplay();
+    }
+
+    function playTrack() {
+      if (!state.audio.src) return;
+      state.audio.play().catch(err => {
+        console.warn('Audio playback failed:', err);
+        state.isPlaying = false;
+        updatePlayButton();
+      }).then(() => {
+        // Reset error counter on successful playback
+        if (state.isPlaying) {
+          state.consecutiveErrors = 0;
+        }
+      });
+      state.isPlaying = true;
+      updatePlayButton();
+    }
+
+    function pauseTrack() {
+      state.audio.pause();
+      state.isPlaying = false;
+      updatePlayButton();
+    }
+
+    function nextTrack() {
+      if (state.playlist.length === 0) return;
+      
+      if (CONFIG.player.shuffle) {
+        state.currentTrackIndex = Math.floor(Math.random() * state.playlist.length);
+      } else {
+        state.currentTrackIndex = (state.currentTrackIndex + 1) % state.playlist.length;
+      }
+      
+      loadTrack(state.currentTrackIndex);
+      if (state.isPlaying) playTrack();
+    }
+
+    function prevTrack() {
+      if (state.playlist.length === 0) return;
+      
+      if (CONFIG.player.shuffle) {
+        state.currentTrackIndex = Math.floor(Math.random() * state.playlist.length);
+      } else {
+        state.currentTrackIndex = (state.currentTrackIndex - 1 + state.playlist.length) % state.playlist.length;
+      }
+      
+      loadTrack(state.currentTrackIndex);
+      if (state.isPlaying) playTrack();
+    }
+
+    function shufflePlaylist() {
+      const wasPlaying = state.isPlaying;
+      
+      for (let i = state.playlist.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [state.playlist[i], state.playlist[j]] = [state.playlist[j], state.playlist[i]];
+      }
+      state.currentTrackIndex = 0;
+      
+      if (state.playlist.length > 0) {
+        loadTrack(0);
+        if (wasPlaying) {
+          playTrack();
+        }
+      }
+      
+      updatePlaylistDisplay();
+    }
+
+    function updateTrackDisplay() {
+      const display = document.getElementById('current-track');
+      if (display && state.playlist[state.currentTrackIndex]) {
+        display.textContent = state.playlist[state.currentTrackIndex].name;
+      }
+    }
+
+    function updatePlayButton() {
+      const btn = document.getElementById('play-pause-btn');
+      if (btn) btn.textContent = state.isPlaying ? 'Pause' : 'Play';
+    }
+
+    function updatePlaylistDisplay() {
+      const list = document.getElementById('playlist');
+      if (!list) return;
+      list.innerHTML = '';
+      state.playlist.forEach((track, i) => {
+        const item = document.createElement('div');
+        item.className = 'playlist-item';
+        
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'playlist-item-name';
+        nameSpan.textContent = track.name;
+        
+        const durationSpan = document.createElement('span');
+        durationSpan.className = 'playlist-item-duration';
+        durationSpan.textContent = track.duration || '--:--';
+        
+        if (i === state.currentTrackIndex) {
+          item.style.background = '#ff00ff';
+          item.style.color = '#000';
+        }
+        
+        item.addEventListener('click', () => {
+          loadTrack(i);
+          playTrack();
+        });
+        
+        item.appendChild(nameSpan);
+        item.appendChild(durationSpan);
+        list.appendChild(item);
+      });
+    }
+
+    function renderTextByLayer(targetLayer) {
+      // Render player text if player has tracks and matches target layer
+      if (CONFIG.player.enabled && state.playlist.length > 0 && state.currentTrackIndex >= 0 && CONFIG.playerText.renderLayer === targetLayer) {
+        const displayText = state.playlist[state.currentTrackIndex].name;
+        if (displayText) {
+          const { fontSize, opacity, rotation, positionX, positionY, glowIntensity, maxWidth, transformMode } = CONFIG.playerText;
+          
+          state.ctx.save();
+          
+          // Apply transform based on mode
+          if (transformMode === 'camera') {
+            // Camera mode: keep existing camera transform (moves with scene)
+            state.ctx.translate(positionX, positionY);
+            state.ctx.rotate((rotation * Math.PI) / 180);
+          } else {
+            // Fixed mode: reset to absolute screen center (default)
+            state.ctx.setTransform(1, 0, 0, 1, 0, 0);
+            state.ctx.translate(state.width / 2, state.height / 2);
+            state.ctx.translate(positionX, positionY);
+            state.ctx.rotate((rotation * Math.PI) / 180);
+          }
+          
+          state.ctx.font = `${fontSize}px VCROSDMono, Courier, monospace`;
+          state.ctx.fillStyle = '#ffffff';
+          state.ctx.globalAlpha = opacity;
+          state.ctx.textAlign = 'center';
+          state.ctx.textBaseline = 'middle';
+          
+          // Add glow effect for player text
+          if (glowIntensity > 0) {
+            state.ctx.shadowBlur = glowIntensity;
+            state.ctx.shadowColor = '#ffffff';
+          }
+          
+          // Text wrapping function
+          const wrapText = (text) => {
+            const words = text.split(' ');
+            const lines = [];
+            let currentLine = '';
+            
+            for (let word of words) {
+              const testLine = currentLine ? `${currentLine} ${word}` : word;
+              const metrics = state.ctx.measureText(testLine);
+              
+              if (metrics.width > maxWidth && currentLine) {
+                lines.push(currentLine);
+                currentLine = word;
+              } else {
+                currentLine = testLine;
+              }
+            }
+            if (currentLine) {
+              lines.push(currentLine);
+            }
+            return lines;
+          };
+          
+          const lines = wrapText(displayText);
+          const lineHeight = fontSize * 1.2;
+          const totalHeight = lines.length * lineHeight;
+          const startY = -(totalHeight / 2) + (lineHeight / 2);
+          
+          // Apply glitch effect if enabled
+          let glitchEnabled = CONFIG.glitchEffect.enablePlayerText;
+          if (CONFIG.glitchEffect.randomChoice && glitchEnabled) {
+            glitchEnabled = state.glitchRandomTarget === 'player';
+          }
+          
+          if (glitchEnabled) {
+            const { intensity, speed, rgbOffset, distortionAmount, frequency } = CONFIG.glitchEffect;
+            const time = state.glitchTime;
+            const isGlitching = Math.random() < (frequency / 100);
+            
+            if (isGlitching && distortionAmount > 0) {
+              const skewX = (Math.random() - 0.5) * distortionAmount * 0.1;
+              state.ctx.transform(1, 0, skewX, 1, 0, 0);
+            }
+            
+            if (rgbOffset > 0) {
+              // Draw glitch for each line
+              lines.forEach((line, i) => {
+                const y = startY + (i * lineHeight);
+                
+                state.ctx.save();
+                state.ctx.globalCompositeOperation = 'lighter';
+                state.ctx.fillStyle = 'rgba(255, 0, 0, 0.7)';
+                state.ctx.fillText(line, -rgbOffset, y);
+                state.ctx.restore();
+                
+                state.ctx.save();
+                state.ctx.globalCompositeOperation = 'lighter';
+                state.ctx.fillStyle = 'rgba(0, 255, 255, 0.8)';
+                state.ctx.fillText(line, rgbOffset, y);
+                state.ctx.restore();
+              });
+            }
+          }
+          
+          // Draw each line
+          lines.forEach((line, i) => {
+            const y = startY + (i * lineHeight);
+            state.ctx.fillText(line, 0, y);
+          });
+          
+          // Draw timer below all text lines
+          const currentTime = state.audio.currentTime || 0;
+          const duration = state.audio.duration || 0;
+          const formatTime = (seconds) => {
+            if (isNaN(seconds)) return '00:00';
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+          };
+          const timeText = `${formatTime(currentTime)} / ${formatTime(duration)}`;
+          
+          state.ctx.font = `${fontSize * 0.8}px VCROSDMono, Courier, monospace`;
+          const timerY = startY + totalHeight+ (fontSize * 0.2);
+          state.ctx.fillText(timeText, 0, timerY);
+          
+          state.ctx.restore();
+        }
+      }
+      
+      // Render topText if enabled and matches target layer
+      if (CONFIG.topText.enabled && CONFIG.topText.renderLayer === targetLayer) {
+        renderTextBox(CONFIG.topText, 'top');
+      }
+      
+      // Render bottomText if enabled and matches target layer
+      if (CONFIG.bottomText.enabled && CONFIG.bottomText.renderLayer === targetLayer) {
+        renderTextBox(CONFIG.bottomText, 'bottom');
+      }
+    }
+
+    function renderTextBox(textConfig, textType = 'none') {
+      let displayText = textConfig.text;
+      if (!displayText) return;
+      
+      const { font, fontSize, positionX, positionY, rotation, glowIntensity, transformMode } = textConfig;
+      const { color1, color2, color3, gradientIntensity, gradientPosition } = textConfig;
+      
+      state.ctx.save();
+      
+      // Apply transform based on mode
+      if (transformMode === 'camera') {
+        // Camera mode: keep existing camera transform (moves with scene)
+        // Just apply user position and rotation on top of camera transform
+        state.ctx.translate(positionX, positionY);
+        state.ctx.rotate((rotation * Math.PI) / 180);
+      } else {
+        // Fixed mode: reset to absolute screen center (default)
+        state.ctx.setTransform(1, 0, 0, 1, 0, 0);
+        state.ctx.translate(state.width / 2, state.height / 2);
+        state.ctx.translate(positionX, positionY);
+        state.ctx.rotate((rotation * Math.PI) / 180);
+      }
+      
+      // Set font first to measure text
+      state.ctx.font = `${fontSize}px ${font}, Courier, monospace`;
+      
+      // Word wrap - use 80% of canvas width
+      const maxWidth = state.width * 0.8;
+      const words = displayText.split(' ');
+      const lines = [];
+      let currentLine = words[0] || '';
+      
+      for (let i = 1; i < words.length; i++) {
+        const testLine = currentLine + ' ' + words[i];
+        const metrics = state.ctx.measureText(testLine);
+        if (metrics.width > maxWidth) {
+          // Check if single word is too long
+          const wordMetrics = state.ctx.measureText(words[i]);
+          if (wordMetrics.width > maxWidth) {
+            // Break long word
+            if (currentLine) lines.push(currentLine);
+            let remainingWord = words[i];
+            while (remainingWord.length > 0) {
+              let fitLength = remainingWord.length;
+              while (fitLength > 0 && state.ctx.measureText(remainingWord.substring(0, fitLength)).width > maxWidth) {
+                fitLength--;
+              }
+              lines.push(remainingWord.substring(0, fitLength));
+              remainingWord = remainingWord.substring(fitLength);
+            }
+            currentLine = '';
+          } else {
+            lines.push(currentLine);
+            currentLine = words[i];
+          }
+        } else {
+          currentLine = testLine;
+        }
+      }
+      if (currentLine) lines.push(currentLine);
+      
+      state.ctx.textAlign = 'center';
+      state.ctx.textBaseline = 'middle';
+      
+      // Draw lines centered vertically
+      const lineHeight = fontSize * 1.2;
+      const totalHeight = lines.length * lineHeight;
+      const startY = -(totalHeight / 2) + (lineHeight / 2);
+      
+      // Create text gradient based on actual text dimensions
+      const gradientRange = totalHeight * gradientIntensity;
+      const textGradient = createThreeColorGradient(
+        state.ctx, 
+        0, gradientPosition - gradientRange / 2, 
+        0, gradientPosition + gradientRange / 2, 
+        color1, color2, color3, 1, textConfig.gradientRotation
+      );
+      
+      state.ctx.fillStyle = textGradient;
+      
+      // Add shadow effect
+      if (textConfig.shadowEnabled) {
+        state.ctx.shadowOffsetX = textConfig.shadowOffsetX;
+        state.ctx.shadowOffsetY = textConfig.shadowOffsetY;
+        state.ctx.shadowBlur = 0;
+        state.ctx.shadowColor = 'rgba(0, 0, 0, 0.8)';
+      }
+      
+      // Add glow effect
+      if (glowIntensity > 0) {
+        // Get average color from gradient for glow
+        const c1 = hexToRgb(color1);
+        const c2 = hexToRgb(color2);
+        const c3 = hexToRgb(color3);
+        const avgR = Math.round((c1.r + c2.r + c3.r) / 3);
+        const avgG = Math.round((c1.g + c2.g + c3.g) / 3);
+        const avgB = Math.round((c1.b + c2.b + c3.b) / 3);
+        state.ctx.shadowBlur = glowIntensity;
+        state.ctx.shadowColor = `rgb(${avgR}, ${avgG}, ${avgB})`;
+      }
+      
+      // Check if glitch effect is enabled for this text
+      let glitchEnabled = (textType === 'top' && CONFIG.glitchEffect.enableTopText) ||
+                           (textType === 'bottom' && CONFIG.glitchEffect.enableBottomText) ||
+                           (textType === 'player' && CONFIG.glitchEffect.enablePlayerText);
+      
+      // Apply random choice if enabled
+      if (CONFIG.glitchEffect.randomChoice && glitchEnabled) {
+        glitchEnabled = state.glitchRandomTarget === textType;
+      }
+      
+      if (glitchEnabled) {
+        const { intensity, speed, rgbOffset, distortionAmount, frequency } = CONFIG.glitchEffect;
+        const time = state.glitchTime;
+        
+        // Calculate glitch values based on time
+        const glitchPhase = (time / (speed * 1000)) % 1;
+        const isGlitching = Math.random() < (frequency / 100);
+        
+        // Apply distortion
+        if (isGlitching && distortionAmount > 0) {
+          const skewX = (Math.random() - 0.5) * distortionAmount * 0.1;
+          const skewY = (Math.random() - 0.5) * distortionAmount * 0.05;
+          state.ctx.transform(1, skewY, skewX, 1, 0, 0);
+        }
+        
+        // Draw red layer (left offset)
+        if (rgbOffset > 0) {
+          state.ctx.save();
+          state.ctx.globalCompositeOperation = 'lighter';
+          state.ctx.fillStyle = 'rgba(255, 0, 0, 0.7)';
+          
+          // Random clipping
+          if (isGlitching) {
+            const clipY = Math.random() * totalHeight;
+            const clipHeight = Math.random() * 50 + 10;
+            state.ctx.beginPath();
+            state.ctx.rect(-9999, startY + clipY, 19998, clipHeight);
+            state.ctx.clip();
+          }
+          
+          lines.forEach((line, index) => {
+            state.ctx.fillText(line, -rgbOffset, startY + index * lineHeight);
+          });
+          state.ctx.restore();
+        }
+        
+        // Draw cyan layer (right offset)
+        if (rgbOffset > 0) {
+          state.ctx.save();
+          state.ctx.globalCompositeOperation = 'lighter';
+          state.ctx.fillStyle = 'rgba(0, 255, 255, 0.8)';
+          
+          // Random clipping (different from red)
+          if (isGlitching) {
+            const clipY = Math.random() * totalHeight;
+            const clipHeight = Math.random() * 50 + 10;
+            state.ctx.beginPath();
+            state.ctx.rect(-9999, startY + clipY, 19998, clipHeight);
+            state.ctx.clip();
+          }
+          
+          lines.forEach((line, index) => {
+            state.ctx.fillText(line, rgbOffset, startY + index * lineHeight);
+          });
+          state.ctx.restore();
+        }
+      }
+      
+      lines.forEach((line, index) => {
+        state.ctx.fillText(line, 0, startY + index * lineHeight);
+      });
+      
+      state.ctx.restore();
+    }
+
+    function renderGrid() { 
+      state.ctx.lineWidth = CONFIG.grid.lineWidth;
+      const curvature = CONFIG.camera.curvature;
+      const curvatureDepth = CONFIG.camera.curvatureDepth;
+      const useCurvature = curvature !== 0;
+      
+      for (let i = 0; i < state.points.length - 1; i++) { 
+        for (let j = 0; j < state.points[0].length - 1; j++) { 
+          const point = state.points[i][j]; 
+          const nextRow = state.points[i + 1][j]; 
+          const nextCol = state.points[i][j + 1]; 
+          const nextDiag = state.points[i + 1][j + 1]; 
+          const size = getPerspectiveScale(point.z); 
+          const nextSize = getPerspectiveScale(nextRow.z);
+          
+          let curveFactor = 0;
+          let nextCurveFactor = 0;
+          
+          if (useCurvature) {
+            curveFactor = Math.pow((point.z - curvatureDepth) / CONFIG.grid.depthLimit, 2) * curvature;
+            nextCurveFactor = Math.pow((nextRow.z - curvatureDepth) / CONFIG.grid.depthLimit, 2) * curvature;
+          }
+          
+          state.ctx.beginPath(); 
+          state.ctx.moveTo((point.x - state.gridOffset + curveFactor) * size, point.y * size); 
+          state.ctx.lineTo((nextCol.x - state.gridOffset + curveFactor) * size, nextCol.y * size); 
+          state.ctx.lineTo((nextDiag.x - state.gridOffset + nextCurveFactor) * nextSize, nextDiag.y * nextSize); 
+          state.ctx.lineTo((nextRow.x - state.gridOffset + nextCurveFactor) * nextSize, nextRow.y * nextSize); 
+          state.ctx.closePath(); 
+          
+          state.ctx.fillStyle = `rgba(0, 0, 0, ${getFillOpacity(point.z)})`; 
+          state.ctx.strokeStyle = getStrokeColor(point.z, point.x - state.gridOffset); 
+          state.ctx.fill(); 
+          state.ctx.stroke(); 
+        } 
+      } 
+    }
+
+    function clear() {
+      state.ctx.save();
+      state.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      state.ctx.fillStyle = state.bgGradient;
+      state.ctx.fillRect(0, 0, state.canvas.width, state.canvas.height);
+      state.ctx.restore();
+    }
+
+    function checkUpdates() { 
+      if (state.needsGridRebuild) createGrid(); 
+      if (state.needsSunUpdate) createSunGradient(); 
+      if (state.needsBgUpdate) createBgGradient();
+    }
+
+    function render() { 
+      checkUpdates(); 
+      updateGrid();
+      updateDawnMode();
+      
+      // Update glitch animation time
+      state.glitchTime = Date.now();
+      
+      // Update random glitch target if randomChoice is enabled
+      if (CONFIG.glitchEffect.randomChoice) {
+        const timeSinceLastChange = state.glitchTime - state.glitchRandomLastChange;
+        const changeInterval = (CONFIG.glitchEffect.speed * 1000) / 3; // Change 3x per animation cycle
+        
+        if (timeSinceLastChange > changeInterval || state.glitchRandomTarget === null) {
+          const enabledTexts = [];
+          if (CONFIG.glitchEffect.enableTopText && CONFIG.topText.enabled) enabledTexts.push('top');
+          if (CONFIG.glitchEffect.enableBottomText && CONFIG.bottomText.enabled) enabledTexts.push('bottom');
+          if (CONFIG.glitchEffect.enablePlayerText && CONFIG.player.enabled && state.playlist.length > 0) enabledTexts.push('player');
+          
+          if (enabledTexts.length > 0) {
+            state.glitchRandomTarget = enabledTexts[Math.floor(Math.random() * enabledTexts.length)];
+          } else {
+            state.glitchRandomTarget = null;
+          }
+          state.glitchRandomLastChange = state.glitchTime;
+        }
+      }
+      
+      // Update haze animation
+      if (CONFIG.sun.haze.animateEnabled) {
+        state.hazeAnimationOffset += CONFIG.sun.haze.animateSpeed;
+        
+        // Calculate full pattern cycle for uniform mode
+        const radius = CONFIG.sun.radius;
+        const thickness = calculateGrowth(CONFIG.sun.haze.bandThicknessMode, CONFIG.sun.haze.bandThickness, CONFIG.sun.haze.bandThicknessGrowth, 0, radius);
+        const spacing = calculateGrowth(CONFIG.sun.haze.bandSpacingMode, CONFIG.sun.haze.bandSpacingGrowth * 0.1, CONFIG.sun.haze.bandSpacingGrowth, 0, radius);
+        const loopPeriod = thickness + spacing;
+        
+        state.hazeAnimationOffset %= loopPeriod;
+      }
+      
+      // Apply CRT flicker if enabled
+      const canvasContainer = document.getElementById('canvas-container');
+      if (canvasContainer.classList.contains('crt-effect') && CONFIG.crtEffect.flickerIntensity > 0) {
+        const flicker = 1 - (Math.random() * CONFIG.crtEffect.flickerIntensity / 100 * 0.15);
+        canvasContainer.style.opacity = flicker;
+      } else {
+        canvasContainer.style.opacity = 1;
+      }
+      
+      // LAYERED RENDERING (complete)
+      clear(); 
+      
+      // Layer 1: Text behind sun (deepest, between background and sun)
+      renderTextByLayer('behind-sun');
+      
+      // Layer 2: Sun
+      renderSun(); 
+      
+      // Layer 3: Text behind grid (between sun and grid)
+      renderTextByLayer('behind-grid');
+      
+      // Layer 4: Grid
+      renderGrid();
+      
+      // Layer 5: Text front UI (in front of grid)
+      renderTextByLayer('front-ui');
+      
+      state.animationId = requestAnimationFrame(render); 
+    }
+
+    // ========== CONFIG MANAGEMENT ==========
+    function applyConfig(changes) { 
+      let needsRebuild = false; 
+      let needsSunRebuild = false;
+      let needsBgRebuild = false;
+      
+      for (const [key, value] of Object.entries(changes)) { 
+        const parts = key.split('.');
+        
+        let obj = CONFIG;
+        for (let i = 0; i < parts.length - 1; i++) {
+          if (obj[parts[i]] !== undefined) {
+            obj = obj[parts[i]];
+          }
+        }
+        obj[parts[parts.length - 1]] = value;
+
+        if (key.startsWith('grid.') && ['grid.rows', 'grid.cols', 'grid.spacing', 'grid.mountainSharpness'].includes(key)) {
+          needsRebuild = true;
+        }
+        if (key.startsWith('sun.') && !key.startsWith('sun.haze.')) {
+          needsSunRebuild = true;
+        }
+        if (key.startsWith('background.')) {
+          needsBgRebuild = true;
+        }
+        if (key === 'camera.offsetY') {
+          needsBgRebuild = true;
+          updateCameraTransform();
+        } else if (key.startsWith('camera.')) {
+          updateCameraTransform();
+        }
+      }
+      
+      if (needsRebuild) state.needsGridRebuild = true;
+      if (needsSunRebuild) state.needsSunUpdate = true;
+      if (needsBgRebuild) state.needsBgUpdate = true;
+    }
+
+    // ========== INITIALIZATION ==========
+    function init() { 
+      initCanvas();
+      initAudio();
+      createGrid(); 
+      createSunGradient();
+      createBgGradient();
+      clear(); 
+      renderSun(); 
+      renderGrid(); 
+      render(); 
+    }
+
+    // Prevent mobile zoom but allow sidebar scrolling
+    let touchStartY = 0;
+    document.addEventListener('touchstart', (e) => { 
+      touchStartY = e.touches[0].clientY;
+      if (e.touches.length > 1) e.preventDefault(); 
+    }, { passive: false });
+    
+    document.addEventListener('touchmove', (e) => {
+      const target = e.target;
+      const sidebar = document.getElementById('sidebar');
+      
+      if (sidebar.contains(target)) {
+        return;
+      }
+      e.preventDefault(); 
+    }, { passive: false });
+    
+    document.addEventListener('gesturestart', (e) => { 
+      e.preventDefault(); 
+    });
+
+    // ========== API ==========
+    window.SynthwaveAPI = {
+      updateConfig: applyConfig,
+      getConfig: () => JSON.parse(JSON.stringify(CONFIG)),
+      resetGrid: () => { state.needsGridRebuild = true; },
+      resetSun: () => { state.needsSunUpdate = true; },
+      resetBg: () => { state.needsBgUpdate = true; },
+      pause: () => { 
+        if (state.animationId) cancelAnimationFrame(state.animationId); 
+        state.animationId = null; 
+      },
+      play: () => { 
+        if (!state.animationId) render(); 
+      }
+    };
+
+    // ========== UI GENERATION ==========
+    const SIDEBAR_CONFIG = {
+      parameters: {
+        title: "Parameters",
+        highlighted: true,
+        controls: [
+          { type: "slider", key: "grid.rows", label: "Grid Rows", min: 30, max: 100, step: 1 },
+          { type: "slider", key: "grid.cols", label: "Grid Columns", min: 20, max: 100, step: 1 },
+          { type: "slider", key: "grid.spacing", label: "Grid Spacing", min: 10, max: 100, step: 1 },
+          { type: "slider", key: "grid.speed", label: "Animation Speed", min: 0.1, max: 5, step: 0.1 },
+          { type: "slider", key: "grid.mountainHeight", label: "Mountain Height", min: 30, max: 100, step: 1 },
+          { type: "slider", key: "grid.mountainCurveExponent", label: "Mountain Curve", min: 0.1, max: 2, step: 0.1 },
+          { type: "slider", key: "grid.mountainSharpness", label: "Mountain Sharpness", min: 0.3, max: 3, step: 0.1 },
+          { type: "slider", key: "grid.mountainFreq1", label: "Mtn Freq 1", min: 0.01, max: 1, step: 0.01 },
+          { type: "slider", key: "grid.mountainRandInfluence1", label: "Mtn Rand Infl 1", min: 1, max: 20, step: 0.5 },
+          { type: "slider", key: "grid.mountainFreq2", label: "Mtn Freq 2", min: 0.01, max: 1, step: 0.01 },
+          { type: "slider", key: "grid.mountainRandInfluence2", label: "Mtn Rand Infl 2", min: 1, max: 20, step: 0.5 },
+          { type: "slider", key: "grid.peak1Influence", label: "Mtn Peak Influence", min: 0, max: 1, step: 0.05 },
+          { type: "slider", key: "grid.lineWidth", label: "Line Width", min: 0.5, max: 5, step: 0.1 },
+          { type: "slider", key: "sun.radius", label: "Sun Radius", min: 50, max: 400, step: 1 },
+          { type: "slider", key: "sun.shadowBlur", label: "Sun Shadow Blur", min: 0, max: 500, step: 10 },
+          { type: "slider", key: "sun.positionY", label: "Sun Horizontal Position", min: -400, max: 400, step: 10 },
+          { type: "slider", key: "sun.positionZ", label: "Sun Vertical Position", min: -800, max: 800, step: 10 },
+          { type: "slider", key: "perspective.fillOpacityDivisor", label: "Fill Fade Distance", min: 10, max: 200, step: 10 },
+          { type: "slider", key: "perspective.strokeOpacityDivisor", label: "Line Fade Distance", min: 100, max: 500, step: 10 },
+          { type: "slider", key: "camera.offsetX", label: "Camera X-Offset", min: -500, max: 500, step: 10 },
+          { type: "slider", key: "camera.offsetY", label: "Camera Y-Offset", min: -300, max: 300, step: 10 },
+          { type: "slider", key: "camera.rotation", label: "Camera Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "slider", key: "camera.curvature", label: "Grid Curvature", min: -200, max: 200, step: 10 },
+          { type: "slider", key: "camera.curvatureDepth", label: "Curvature Depth", min: -300, max: 300, step: 10 }
+        ]
+      },
+      colors: {
+        title: "Colors",
+        highlighted: true,
+        controls: [
+          { type: "colorGroup", key: "sun", label: "Sun Color Gradient", colors: 3 },
+          { type: "slider", key: "sun.gradientIntensity", label: "Intensity", min: 0.1, max: 3, step: 0.1 },
+          { type: "slider", key: "sun.gradientPosition", label: "Position", min: -300, max: 300, step: 10 },
+          { type: "slider", key: "sun.gradientRotation", label: "Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "colorGroup", key: "background", label: "Background Color Gradient", colors: 3 },
+          { type: "slider", key: "background.gradientIntensity", label: "Intensity", min: 0.1, max: 3, step: 0.1 },
+          { type: "slider", key: "background.gradientPosition", label: "Position", min: -500, max: 500, step: 10 },
+          { type: "slider", key: "background.gradientRotation", label: "Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "colorGroup", key: "grid", label: "Grid Color Gradient", colors: 3 },
+          { type: "slider", key: "grid.gradientIntensity", label: "Intensity", min: 0.1, max: 3, step: 0.1 },
+          { type: "slider", key: "grid.gradientPosition", label: "Position", min: -200, max: 200, step: 10 },
+          { type: "slider", key: "grid.gradientRotation", label: "Rotation", min: -180, max: 180, step: 5, suffix: "°" }
+        ]
+      },
+      sunHaze: {
+        title: "Sun Haze",
+        highlighted: true,
+        controls: [
+          { type: "checkbox", key: "sun.haze.enabled", label: "Enable Haze" },
+          { type: "slider", key: "sun.haze.bands", label: "Bands", min: 1, max: 200, step: 1 },
+          { type: "slider", key: "sun.haze.bandThickness", label: "Thickness", min: 0.01, max: 0.5, step: 0.01 },
+          { type: "select", key: "sun.haze.bandThicknessMode", label: "Thickness Mode", options: [
+            { value: "uniform", label: "Uniform" },
+            { value: "linear", label: "Linear" },
+            { value: "exponential", label: "Exponential" }
+          ]},
+          { type: "slider", key: "sun.haze.bandThicknessGrowth", label: "Thickness Growth", min: 0.1, max: 3, step: 0.1 },
+          { type: "slider", key: "sun.haze.bandSpacingGrowth", label: "Spacing Growth", min: 0.1, max: 3, step: 0.1 },
+          { type: "select", key: "sun.haze.bandSpacingMode", label: "Spacing Mode", options: [
+            { value: "linear", label: "Linear" },
+            { value: "exponential", label: "Exponential" }
+          ]},
+          { type: "select", key: "sun.haze.bandDirection", label: "Direction", options: [
+            { value: "down", label: "Top to Bottom" },
+            { value: "up", label: "Bottom to Top" }
+          ]},
+          { type: "slider", key: "sun.haze.offset", label: "Offset", min: -500, max: 500, step: 5 },
+          { type: "slider", key: "sun.haze.rotation", label: "Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "slider", key: "sun.haze.opacity", label: "Opacity", min: 0, max: 1, step: 0.05 },
+          { type: "colorGroup", key: "sun.haze", label: "Haze Color Gradient", colors: 3 },
+          { type: "slider", key: "sun.haze.gradientIntensity", label: "Gradient Intensity", min: 0.1, max: 3, step: 0.1 },
+          { type: "slider", key: "sun.haze.gradientPosition", label: "Gradient Position", min: -300, max: 300, step: 10 },
+          { type: "slider", key: "sun.haze.gradientRotation", label: "Gradient Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "checkbox", key: "sun.haze.animateEnabled", label: "Animate Bands" },
+          { type: "slider", key: "sun.haze.animateSpeed", label: "Animation Speed", min: 0.1, max: 5, step: 0.1 }
+        ]
+      },
+      topText: {
+        title: "Top Text",
+        highlighted: true,
+        controls: [
+          { type: "checkbox", key: "topText.enabled", label: "Enable Text" },
+          { type: "textarea", key: "topText.text", label: "Text" },
+          { type: "select", key: "topText.font", label: "Font", options: [
+            { value: "VCROSDMono", label: "VCR OSD Mono" },
+			{ value: "Outrun Future", label: "OutrunFuture" },
+			{ value: "Mongule", label: "Mongule" },
+            { value: "Neonsign", label: "Neonsign" }
+          ]},
+          { type: "slider", key: "topText.fontSize", label: "Font Size", min: 20, max: 500, step: 5 },
+          { type: "slider", key: "topText.positionX", label: "Horizontal Position", min: -1500, max: 1500, step: 10 },
+          { type: "slider", key: "topText.positionY", label: "Vertical Position", min: -1000, max: 1000, step: 10 },
+          { type: "slider", key: "topText.rotation", label: "Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "slider", key: "topText.glowIntensity", label: "Glow Intensity", min: 0, max: 50, step: 1, suffix: "px" },
+          { type: "checkbox", key: "topText.shadowEnabled", label: "Enable Shadow" },
+          { type: "slider", key: "topText.shadowOffsetX", label: "Shadow Offset X", min: -50, max: 50, step: 1 },
+          { type: "slider", key: "topText.shadowOffsetY", label: "Shadow Offset Y", min: -50, max: 50, step: 1 },
+          { type: "colorGroup", key: "topText", label: "Text Color Gradient", colors: 3 },
+          { type: "slider", key: "topText.gradientIntensity", label: "Gradient Intensity", min: 0.1, max: 3, step: 0.1 },
+          { type: "slider", key: "topText.gradientPosition", label: "Gradient Position", min: -300, max: 300, step: 10 },
+          { type: "slider", key: "topText.gradientRotation", label: "Gradient Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "select", key: "topText.renderLayer", label: "Render Layer", options: [
+            { value: "front-ui", label: "Front UI" },
+            { value: "behind-grid", label: "Behind Grid" },
+            { value: "behind-sun", label: "Behind Sun" }
+          ]},
+          { type: "select", key: "topText.transformMode", label: "Position Mode", options: [
+            { value: "fixed", label: "Fixed (Screen Center)" },
+            { value: "camera", label: "Camera (Moves with Scene)" }
+          ]}
+        ]
+      },
+      bottomText: {
+        title: "Bottom Text",
+        highlighted: true,
+        controls: [
+          { type: "checkbox", key: "bottomText.enabled", label: "Enable Text" },
+          { type: "textarea", key: "bottomText.text", label: "Text" },
+          { type: "select", key: "bottomText.font", label: "Font", options: [
+            { value: "VCROSDMono", label: "VCR OSD Mono" },
+			{ value: "Outrun Future", label: "OutrunFuture" },
+			{ value: "Mongule", label: "Mongule" },
+            { value: "Neonsign", label: "Neonsign" }
+          ]},
+          { type: "slider", key: "bottomText.fontSize", label: "Font Size", min: 20, max: 500, step: 5 },
+          { type: "slider", key: "bottomText.positionX", label: "Horizontal Position", min: -1500, max: 1500, step: 10 },
+          { type: "slider", key: "bottomText.positionY", label: "Vertical Position", min: -1000, max: 1000, step: 10 },
+          { type: "slider", key: "bottomText.rotation", label: "Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "slider", key: "bottomText.glowIntensity", label: "Glow Intensity", min: 0, max: 50, step: 1, suffix: "px" },
+          { type: "checkbox", key: "bottomText.shadowEnabled", label: "Enable Shadow" },
+          { type: "slider", key: "bottomText.shadowOffsetX", label: "Shadow Offset X", min: -50, max: 50, step: 1 },
+          { type: "slider", key: "bottomText.shadowOffsetY", label: "Shadow Offset Y", min: -50, max: 50, step: 1 },
+          { type: "colorGroup", key: "bottomText", label: "Text Color Gradient", colors: 3 },
+          { type: "slider", key: "bottomText.gradientIntensity", label: "Gradient Intensity", min: 0.1, max: 3, step: 0.1 },
+          { type: "slider", key: "bottomText.gradientPosition", label: "Gradient Position", min: -300, max: 300, step: 10 },
+          { type: "slider", key: "bottomText.gradientRotation", label: "Gradient Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+          { type: "select", key: "bottomText.renderLayer", label: "Render Layer", options: [
+            { value: "front-ui", label: "Front UI" },
+            { value: "behind-grid", label: "Behind Grid" },
+            { value: "behind-sun", label: "Behind Sun" }
+          ]},
+          { type: "select", key: "bottomText.transformMode", label: "Position Mode", options: [
+            { value: "fixed", label: "Fixed (Screen Center)" },
+            { value: "camera", label: "Camera (Moves with Scene)" }
+          ]}
+        ]
+      },
+      dawnMode: {
+        title: "Sunrise/Sunset Mode",
+        highlighted: true,
+        controls: [
+          { type: "checkbox", key: "dawnMode.enabled", label: "Enable Mode" },
+          { type: "slider", key: "dawnMode.sunsetDuration", label: "Sunset Duration", min: 5, max: 60, step: 1, suffix: "s" },
+          { type: "slider", key: "dawnMode.returnDuration", label: "Return Duration", min: 5, max: 60, step: 1, suffix: "s" },
+          { type: "slider", key: "dawnMode.sunriseDuration", label: "Sunrise Duration", min: 5, max: 60, step: 1, suffix: "s" }
+        ]
+      },
+      crtEffect: {
+        title: "CRT Effect",
+        highlighted: true,
+        controls: [
+          { type: "checkbox", key: "crtEffect.enabled", label: "Enable Effect" },
+          { type: "slider", key: "crtEffect.scanlineOpacity", label: "Scanlines", min: 0, max: 1, step: 0.05 },
+          { type: "slider", key: "crtEffect.blurAmount", label: "Blur", min: 0, max: 2, step: 0.1, suffix: "px" },
+          { type: "slider", key: "crtEffect.flickerIntensity", label: "Flicker", min: 0, max: 100, step: 5 }
+        ]
+      },
+      glitchEffect: {
+        title: "Glitch Effect",
+        highlighted: true,
+        controls: [
+          { type: "checkbox", key: "glitchEffect.enableTopText", label: "Enable Top Text Glitch" },
+          { type: "checkbox", key: "glitchEffect.enableBottomText", label: "Enable Bottom Text Glitch" },
+          { type: "checkbox", key: "glitchEffect.enablePlayerText", label: "Enable Player Text Glitch" },
+          { type: "checkbox", key: "glitchEffect.randomChoice", label: "Random Choice (one at a time)" },
+          { type: "slider", key: "glitchEffect.intensity", label: "Glitch Intensity", min: 0, max: 100, step: 5 },
+          { type: "slider", key: "glitchEffect.frequency", label: "Glitch Frequency", min: 0, max: 100, step: 5, suffix: "%" },
+          { type: "slider", key: "glitchEffect.speed", label: "Animation Speed", min: 0.5, max: 10, step: 0.5, suffix: "s" },
+          { type: "slider", key: "glitchEffect.rgbOffset", label: "RGB Offset", min: 0, max: 20, step: 1, suffix: "px" },
+          { type: "slider", key: "glitchEffect.distortionAmount", label: "Distortion Amount", min: 0, max: 50, step: 1 }
+        ]
+      },
+      player: {
+        title: "Audio Player",
+        highlighted: true,
+        controls: [
+          { type: "checkbox", key: "player.enabled", label: "Enable Player" },
+          { type: "file", key: "player.files", label: "Add Audio Files", accept: "audio/*" },
+          { type: "custom", id: "current-track", label: "Now Playing" },
+          { type: "custom", id: "playlist", label: "Playlist" },
+          { type: "slider", key: "player.volume", label: "Volume", min: 0, max: 1, step: 0.05 },
+          { type: "subsection", label: "Player Text Settings", controls: [
+            { type: "slider", key: "playerText.fontSize", label: "Font Size", min: 20, max: 200, step: 1 },
+            { type: "slider", key: "playerText.opacity", label: "Opacity", min: 0, max: 1, step: 0.01 },
+            { type: "slider", key: "playerText.rotation", label: "Rotation", min: -180, max: 180, step: 5, suffix: "°" },
+            { type: "slider", key: "playerText.positionX", label: "Horizontal Position", min: -1500, max: 1500, step: 10 },
+            { type: "slider", key: "playerText.positionY", label: "Vertical Position", min: -1000, max: 1000, step: 10 },
+            { type: "slider", key: "playerText.glowIntensity", label: "Glow Intensity", min: 0, max: 50, step: 1, suffix: "px" },
+            { type: "slider", key: "playerText.maxWidth", label: "Max Width (Wrap)", min: 400, max: 1800, step: 50 },
+            { type: "select", key: "playerText.renderLayer", label: "Render Layer", options: [
+              { value: "front-ui", label: "Front UI" },
+              { value: "behind-grid", label: "Behind Grid" },
+              { value: "behind-sun", label: "Behind Sun" }
+            ]},
+            { type: "select", key: "playerText.transformMode", label: "Position Mode", options: [
+              { value: "fixed", label: "Fixed (Screen Center)" },
+              { value: "camera", label: "Camera (Moves with Scene)" }
+            ]}
+          ]}
+        ]
+      }
+    };
+
+    function getConfigValue(key) {
+      const parts = key.split('.');
+      let obj = CONFIG;
+      for (const part of parts) {
+        obj = obj?.[part];
+      }
+      return obj;
+    }
+
+    function createSlider(config) {
+      const container = document.createElement('div');
+      const value = getConfigValue(config.key);
+      const suffix = config.suffix || '';
+      
+      container.innerHTML = `
+        <label for="${config.key}">${config.label}: <span id="${config.key}-value">${value}${suffix}</span></label>
+        <input type="range" id="${config.key}" min="${config.min}" max="${config.max}" step="${config.step}" value="${value}">
+      `;
+      
+      const input = container.querySelector('input');
+      input.addEventListener('input', (e) => {
+        const newValue = parseFloat(e.target.value);
+        container.querySelector('span').textContent = `${newValue}${suffix}`;
+        window.SynthwaveAPI.updateConfig({ [config.key]: newValue });
+        
+        const canvasContainer = document.getElementById('canvas-container');
+        if (config.key === 'crtEffect.scanlineOpacity') {
+          canvasContainer.style.setProperty('--scanline-opacity', newValue);
+        } else if (config.key === 'crtEffect.blurAmount') {
+          canvasContainer.style.setProperty('--blur-amount', `${newValue}px`);
+        }
+      });
+      
+      return container;
+    }
+
+    function createCheckbox(config) {
+      const container = document.createElement('label');
+      const checked = getConfigValue(config.key) === true ? 'checked' : '';
+      
+      container.innerHTML = `
+        <input type="checkbox" id="${config.key}" ${checked}> ${config.label}
+      `;
+      
+      const input = container.querySelector('input');
+      input.addEventListener('change', (e) => {
+        window.SynthwaveAPI.updateConfig({ [config.key]: e.target.checked });
+      });
+      
+      return container;
+    }
+
+    function createSelect(config) {
+      const container = document.createElement('div');
+      const value = getConfigValue(config.key);
+      
+      let optionsHtml = '';
+      config.options.forEach(opt => {
+        const selected = opt.value === value ? 'selected' : '';
+        optionsHtml += `<option value="${opt.value}" ${selected}>${opt.label}</option>`;
+      });
+      
+      container.innerHTML = `
+        <label for="${config.key}">${config.label}</label>
+        <select id="${config.key}">
+          ${optionsHtml}
+        </select>
+      `;
+      
+      const select = container.querySelector('select');
+      select.addEventListener('change', (e) => {
+        window.SynthwaveAPI.updateConfig({ [config.key]: e.target.value });
+      });
+      
+      return container;
+    }
+
+    function createTextarea(config) {
+      const container = document.createElement('div');
+      const value = getConfigValue(config.key);
+      
+      container.innerHTML = `
+        <label for="${config.key}">${config.label}</label>
+        <textarea id="${config.key}">${value}</textarea>
+      `;
+      
+      const textarea = container.querySelector('textarea');
+      textarea.addEventListener('input', (e) => {
+        window.SynthwaveAPI.updateConfig({ [config.key]: e.target.value });
+      });
+      
+      return container;
+    }
+
+    function createFile(config) {
+      const container = document.createElement('div');
+      
+      // Aggiungere supporto M3U/M3U8 all'accept
+      const acceptAttr = config.accept ? config.accept + ',.m3u,.m3u8' : 'audio/*,.m3u,.m3u8';
+      
+      container.innerHTML = `
+        <label for="${config.key}">${config.label}</label>
+        <input type="file" id="${config.key}" accept="${acceptAttr}" multiple>
+        <button id="clear-playlist-btn" style="width: 100%; margin-top: 5px; padding: 8px; background: #333; color: var(--primary-color); border: 1px solid var(--primary-color); cursor: pointer; font-family: VCROSDMono, Courier, monospace;">Clear Playlist</button>
+      `;
+      
+      const input = container.querySelector('input');
+      
+      // Funzione per parsare file M3U/M3U8
+      async function parseM3U(file) {
+        return new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = (e) => {
+            const content = e.target.result;
+            const lines = content.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+            resolve(lines);
+          };
+          reader.onerror = reject;
+          reader.readAsText(file);
+        });
+      }
+      
+      input.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files);
+        const wasEmpty = state.playlist.length === 0;
+        
+        for (const file of files) {
+          const fileName = file.name.toLowerCase();
+          
+          // Se è un file M3U o M3U8, parsalo
+          if (fileName.endsWith('.m3u') || fileName.endsWith('.m3u8')) {
+            try {
+              const urls = await parseM3U(file);
+              const validUrls = [];
+              const invalidUrls = [];
+              
+              urls.forEach(url => {
+                // Check if URL is valid
+                const isWebUrl = url.startsWith('http://') || url.startsWith('https://') || url.startsWith('blob:');
+                const isWindowsPath = /^[a-zA-Z]:[\\\/]/.test(url); // C:\... or C:/...
+                const isUnixPath = url.startsWith('/'); // /home/... or /storage/...
+                
+                if (isWebUrl || isWindowsPath || isUnixPath) {
+                  validUrls.push(url);
+                } else {
+                  invalidUrls.push(url);
+                }
+              });
+              
+              // Only add valid URLs to playlist
+              validUrls.forEach(url => {
+                // Extract filename handling both / and \ separators
+                const lastSlash = Math.max(url.lastIndexOf('/'), url.lastIndexOf('\\'));
+                const fileName = lastSlash >= 0 ? url.substring(lastSlash + 1) : url;
+                const name = fileName.replace(/\.[^/.]+$/, "") || url;
+                
+                const trackData = { name, url, duration: '--:--' };
+                state.playlist.push(trackData);
+              });
+              
+              // Show warning if relative paths found
+              if (invalidUrls.length > 0) {
+                alert(`M3U playlist contains ${invalidUrls.length} relative path(s) that cannot be played in a browser and were skipped. Only HTTP/HTTPS URLs or absolute local paths are supported.`);
+              }
+            } catch (error) {
+              console.error('Error parsing M3U file:', error);
+            }
+          } else {
+            // File audio normale
+            const url = URL.createObjectURL(file);
+            const name = file.name.replace(/\.[^/.]+$/, "");
+            const trackData = { name, url, duration: '--:--' };
+            state.playlist.push(trackData);
+            
+            // Load duration asynchronously
+            const tempAudio = new Audio(url);
+            tempAudio.addEventListener('loadedmetadata', () => {
+              const duration = tempAudio.duration;
+              const minutes = Math.floor(duration / 60);
+              const seconds = Math.floor(duration % 60).toString().padStart(2, '0');
+              trackData.duration = `${minutes}:${seconds}`;
+              updatePlaylistDisplay();
+            });
+          }
+        }
+        
+        updatePlaylistDisplay();
+        
+        // Load first track if playlist was empty before
+        if (wasEmpty && state.playlist.length > 0) {
+          loadTrack(0);
+        }
+      });
+      
+      // Clear playlist button handler
+      const clearBtn = container.querySelector('#clear-playlist-btn');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', () => {
+          // Revoca tutti gli ObjectURL prima di svuotare
+          state.playlist.forEach(track => {
+            if (track.url && track.url.startsWith('blob:')) {
+              URL.revokeObjectURL(track.url);
+            }
+          });
+          
+          state.playlist = [];
+          state.currentTrackIndex = 0;
+          state.consecutiveErrors = 0; // Reset error counter
+          updatePlaylistDisplay();
+          document.getElementById('current-track').textContent = 'No track loaded';
+          
+          // Pause e reset audio
+          if (state.audio) {
+            state.audio.pause();
+            state.audio.currentTime = 0;
+            state.audio.src = '';
+          }
+          state.isPlaying = false;
+          const playPauseBtn = document.getElementById('play-pause-btn');
+          if (playPauseBtn) playPauseBtn.textContent = 'Play';
+          
+          // Reset file input to allow reloading same file
+          input.value = '';
+        });
+      }
+      
+      return container;
+    }
+
+    function createCustom(config) {
+      const container = document.createElement('div');
+      
+      if (config.id === 'current-track') {
+        container.innerHTML = `
+          <label>${config.label}</label>
+          <div id="${config.id}">No track loaded</div>
+          <div class="player-controls">
+            <button id="play-pause-btn">Play</button>
+            <button id="prev-btn" class="nav-btn">&lt;</button>
+            <button id="next-btn" class="nav-btn">&gt;</button>
+            <button id="shuffle-btn">Shuffle</button>
+          </div>
+        `;
+        
+        setTimeout(() => {
+          document.getElementById('play-pause-btn')?.addEventListener('click', () => {
+            if (state.isPlaying) pauseTrack();
+            else playTrack();
+          });
+          
+          document.getElementById('prev-btn')?.addEventListener('click', prevTrack);
+          document.getElementById('next-btn')?.addEventListener('click', nextTrack);
+          document.getElementById('shuffle-btn')?.addEventListener('click', shufflePlaylist);
+        }, 100);
+        
+      } else if (config.id === 'playlist') {
+        container.innerHTML = `
+          <label>${config.label}</label>
+          <div id="${config.id}"></div>
+        `;
+      }
+      
+      return container;
+    }
+
+    function createColorGroup(config) {
+      const container = document.createElement('div');
+      const heading = document.createElement('h4');
+      heading.textContent = config.label;
+      heading.style.marginTop = '15px';
+      heading.style.marginBottom = '5px';
+      
+      const colorGroup = document.createElement('div');
+      colorGroup.className = 'color-group';
+      
+      for (let i = 1; i <= config.colors; i++) {
+        const colorKey = `${config.key}.color${i}`;
+        const colorValue = getConfigValue(colorKey);
+        const input = document.createElement('input');
+        input.type = 'color';
+        input.id = colorKey;
+        input.value = colorValue;
+        
+        input.addEventListener('input', (e) => {
+          window.SynthwaveAPI.updateConfig({ [colorKey]: e.target.value });
+        });
+        
+        colorGroup.appendChild(input);
+      }
+      
+      container.appendChild(heading);
+      container.appendChild(colorGroup);
+      return container;
+    }
+
+    function createSubsection(config) {
+      const container = document.createElement('div');
+      container.style.marginTop = '15px';
+      container.style.marginBottom = '10px';
+      container.style.borderLeft = '3px solid var(--primary-color)';
+      container.style.paddingLeft = '10px';
+      
+      const header = document.createElement('h4');
+      header.textContent = config.label;
+      header.style.cursor = 'pointer';
+      header.style.userSelect = 'none';
+      header.style.color = 'var(--primary-color)';
+      header.style.marginBottom = '10px';
+      header.style.fontSize = '14px';
+      header.style.display = 'flex';
+      header.style.justifyContent = 'space-between';
+      header.style.alignItems = 'center';
+      
+      const arrow = document.createElement('span');
+      arrow.textContent = '▼';
+      arrow.style.fontSize = '10px';
+      arrow.style.transition = 'transform 0.3s';
+      header.appendChild(arrow);
+      
+      const content = document.createElement('div');
+      content.style.overflow = 'hidden';
+      
+      header.addEventListener('click', () => {
+        if (content.style.display === 'none') {
+          content.style.display = 'block';
+          arrow.style.transform = 'rotate(0deg)';
+        } else {
+          content.style.display = 'none';
+          arrow.style.transform = 'rotate(-90deg)';
+        }
+      });
+      
+      config.controls.forEach(ctrl => {
+        content.appendChild(createControl(ctrl));
+      });
+      
+      container.appendChild(header);
+      container.appendChild(content);
+      
+      return container;
+    }
+
+    function createControl(config) {
+      switch(config.type) {
+        case 'slider': return createSlider(config);
+        case 'checkbox': return createCheckbox(config);
+        case 'select': return createSelect(config);
+        case 'textarea': return createTextarea(config);
+        case 'file': return createFile(config);
+        case 'custom': return createCustom(config);
+        case 'colorGroup': return createColorGroup(config);
+        case 'subsection': return createSubsection(config);
+        default: return document.createElement('div');
+      }
+    }
+
+    function createSection(sectionId, sectionConfig) {
+      const section = document.createElement('div');
+      section.className = sectionConfig.highlighted ? 'control-section highlighted' : 'control-section';
+      section.id = `section-${sectionId}`;
+      
+      const header = document.createElement('h3');
+      header.className = 'section-header collapsed';
+      header.textContent = sectionConfig.title;
+      
+      const content = document.createElement('div');
+      content.className = 'section-content collapsed';
+      
+      header.addEventListener('click', () => {
+        header.classList.toggle('collapsed');
+        content.classList.toggle('collapsed');
+      });
+      
+      sectionConfig.controls.forEach(ctrl => {
+        content.appendChild(createControl(ctrl));
+      });
+      
+      section.appendChild(header);
+      section.appendChild(content);
+      
+      return section;
+    }
+
+    function initUI() {
+      const sidebar = document.getElementById('sidebar');
+      
+      // Initialize original config for reset functionality
+      if (!originalConfig) {
+        originalConfig = JSON.parse(JSON.stringify(CONFIG));
+      }
+      
+      // Create hide button
+      const hideBtn = document.createElement('button');
+      hideBtn.id = 'hide-sidebar-btn';
+      sidebar.appendChild(hideBtn);
+      
+      Object.entries(SIDEBAR_CONFIG).forEach(([sectionId, sectionConfig]) => {
+        sidebar.appendChild(createSection(sectionId, sectionConfig));
+      });
+      
+      const separator = document.createElement('div');
+      separator.className = 'separator';
+      sidebar.appendChild(separator);
+      
+      // Preset section
+      const presetSection = document.createElement('div');
+      presetSection.className = 'preset-section';
+      presetSection.innerHTML = `
+        <label for="preset-select">Preset Settings</label>
+        <select id="preset-select">
+          <option value="Default">Default</option>
+        </select>
+        <div class="preset-controls" style="display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 5px;">
+          <button id="save-preset-btn">Save Setting</button>
+          <button id="delete-preset-btn">Delete Setting</button>
+        </div>
+        <div class="preset-controls">
+          <button id="import-preset-btn">Import Preset</button>
+          <button id="export-preset-btn">Export Preset</button>
+        </div>
+      `;
+      sidebar.appendChild(presetSection);
+      
+      const presetSeparator = document.createElement('div');
+      presetSeparator.className = 'separator';
+      sidebar.appendChild(presetSeparator);
+      
+      const buttonGroup = document.createElement('div');
+      buttonGroup.className = 'button-group';
+      buttonGroup.innerHTML = `
+        <button id="play-btn">Play</button>
+        <button id="pause-btn">Pause</button>
+        <button id="reset-btn">Reset</button>
+        <button id="save-png-btn">Save PNG</button>
+        <button id="save-html-btn">Save HTML</button>
+        <button id="show-code-btn">Show Code</button>
+      `;
+      sidebar.appendChild(buttonGroup);
+      
+      document.getElementById('play-btn').addEventListener('click', () => window.SynthwaveAPI.play());
+      document.getElementById('pause-btn').addEventListener('click', () => window.SynthwaveAPI.pause());
+      
+      document.getElementById('reset-btn').addEventListener('click', () => {
+        const changes = flattenConfig(originalConfig);
+        
+        window.SynthwaveAPI.updateConfig(changes);
+        window.SynthwaveAPI.resetGrid();
+        window.SynthwaveAPI.resetSun();
+        window.SynthwaveAPI.resetBg();
+        
+        document.querySelectorAll('input[type="range"]').forEach(slider => {
+          const value = getConfigValue(slider.id);
+          slider.value = value;
+          const valueSpan = document.getElementById(`${slider.id}-value`);
+          if (valueSpan) {
+            const suffix = slider.closest('div').querySelector('label').textContent.includes('Duration') ? 's' : 
+                           slider.closest('div').querySelector('label').textContent.includes('Glow') || 
+                           slider.closest('div').querySelector('label').textContent.includes('Blur') ? 'px' : '';
+            valueSpan.textContent = `${value}${suffix}`;
+          }
+        });
+        
+        document.querySelectorAll('input[type="color"]').forEach(colorInput => {
+          colorInput.value = getConfigValue(colorInput.id);
+        });
+        
+        document.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+          checkbox.checked = getConfigValue(checkbox.id);
+        });
+        
+        document.querySelectorAll('select').forEach(select => {
+          select.value = getConfigValue(select.id);
+        });
+        
+        // Explicitly set the preset dropdown back to Default
+        document.getElementById('preset-select').value = 'Default';
+        
+        const canvasContainer = document.getElementById('canvas-container');
+        if (originalConfig.crtEffect.enabled) {
+          canvasContainer.classList.add('crt-effect');
+          updateCrtStyles();
+        } else {
+          canvasContainer.classList.remove('crt-effect');
+        }
+        state.dawnMode = false;
+      });
+      
+      document.getElementById('save-png-btn').addEventListener('click', () => {
+        const tempCanvas = document.createElement('canvas');
+        tempCanvas.width = state.width;
+        tempCanvas.height = state.height;
+        const tempCtx = tempCanvas.getContext('2d');
+        
+        const canvasContainer = document.getElementById('canvas-container');
+        const isCrtEffectActive = canvasContainer.classList.contains('crt-effect');
+        
+        if (isCrtEffectActive) {
+          const computedStyle = window.getComputedStyle(state.canvas);
+          tempCtx.filter = computedStyle.filter;
+        }
+        tempCtx.drawImage(state.canvas, 0, 0);
+        tempCtx.filter = 'none';
+        
+        if (isCrtEffectActive) {
+          const scanlineOpacity = CONFIG.crtEffect.scanlineOpacity;
+          
+          tempCtx.globalAlpha = scanlineOpacity;
+          tempCtx.fillStyle = 'rgba(0, 0, 0, 0.25)';
+          for (let y = 0; y < tempCanvas.height; y += 4) {
+            tempCtx.fillRect(0, y + 2, tempCanvas.width, 2);
+          }
+          
+          for (let x = 0; x < tempCanvas.width; x += 3) {
+            tempCtx.fillStyle = 'rgba(255, 0, 0, 0.06)';
+            tempCtx.fillRect(x, 0, 1, tempCanvas.height);
+            tempCtx.fillStyle = 'rgba(0, 255, 0, 0.02)';
+            tempCtx.fillRect(x + 1, 0, 1, tempCanvas.height);
+            tempCtx.fillStyle = 'rgba(0, 0, 255, 0.06)';
+            tempCtx.fillRect(x + 2, 0, 1, tempCanvas.height);
+          }
+          tempCtx.globalAlpha = 1.0;
+        }
+        
+        const link = document.createElement('a');
+        link.download = 'synthwave.png';
+        link.href = tempCanvas.toDataURL('image/png');
+        link.click();
+      });
+
+      document.getElementById('save-html-btn').addEventListener('click', () => {
+        const currentConfig = window.SynthwaveAPI.getConfig();
+        const isDawnModeActive = state.dawnMode;
+        const isCrtEffectActive = document.getElementById('canvas-container').classList.contains('crt-effect');
+        const configString = `const CONFIG = ${JSON.stringify(currentConfig, null, 2)};`;
+        
+        const originalScriptContent = document.getElementById('main-script').textContent;
+        const endOfLogicMarker = "// Prevent mobile zoom but allow sidebar scrolling";
+        const logicEndIndex = originalScriptContent.indexOf(endOfLogicMarker);
+        
+        if (logicEndIndex === -1) {
+          console.error("Could not find the end of the animation logic. Save failed.");
+          return;
+        }
+        
+        let coreScriptContent = originalScriptContent.substring(0, logicEndIndex);
+        const configRegex = /const CONFIG = {[\s\S]*?};/;
+        coreScriptContent = coreScriptContent.replace(configRegex, configString);
+
+        let initLogic = "init();";
+        if (isDawnModeActive) {
+          initLogic += `
+                state.dawnMode = true;
+                state.dawnPhase = 0;
+                state.dawnStartTime = Date.now();
+                const initialValues = {
+                    'camera.offsetY': CONFIG.camera.offsetY, 'sun.radius': CONFIG.sun.radius,
+                    'sun.shadowBlur': CONFIG.sun.shadowBlur, 'sun.positionZ': CONFIG.sun.positionZ,'sun.positionY': CONFIG.sun.positionY,
+                    'perspective.strokeOpacityDivisor': CONFIG.perspective.strokeOpacityDivisor
+                };
+                state.dawnInitialValues = { ...initialValues };
+                state.dawnPhaseStartValues = { ...initialValues };
+            `;
+        }
+
+        let styleContent = `
+    @font-face {
+      font-family: 'VCROSDMono';
+      src: url('./fonts/VCROSDMono.woff2') format('woff2');
+      font-weight: normal;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Mongule';
+      src: url('./fonts/Mongule.woff2') format('woff2');
+      font-weight: normal;
+      font-style: normal;
+    }
+    @font-face {
+      font-family: 'Outrun future';
+      src: url('./fonts/Outrun-future.woff2') format('woff2');
+      font-weight: normal;
+      font-style: normal;
+    }
+	@font-face {
+      font-family: 'Neonsign';
+      src: url('./fonts/Neonsign.woff2') format('woff2');
+      font-weight: normal;
+      font-style: normal;
+    }
+    html, body { margin: 0; padding: 0; height: 100%; width: 100%; overflow: hidden; background-color: #000; }
+    #canvas-container { display: flex; align-items: center; justify-content: center; height: 100%; width: 100%; position: relative; }
+    canvas { display: block; width: 1920px; height: 1080px; max-width: 100%; max-height: 100%; object-fit: contain; }`;
+
+        let canvasContainerHtml = '<div id="canvas-container"></div>';
+
+        if (isCrtEffectActive) {
+          const scanlineOpacity = canvasContainer.style.getPropertyValue('--scanline-opacity') || 0.2;
+          const blurAmount = canvasContainer.style.getPropertyValue('--blur-amount') || '0.5px';
+
+          styleContent += `
+    #canvas-container.crt-effect::after {
+      content: ' '; display: block; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+      background-size: 100% 4px, 3px 100%;
+      z-index: 2; pointer-events: none; opacity: ${scanlineOpacity};
+    }
+    #canvas-container.crt-effect canvas {
+      filter: blur(${blurAmount});
+    }`;
+          canvasContainerHtml = '<div id="canvas-container" class="crt-effect"></div>';
+        }
+
+        const finalScriptContent = coreScriptContent + initLogic;
+
+        const newHtmlContent = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Synthwave Snapshot</title>
+  <style>${styleContent}</style>
+</head>
+<body>
+  ${canvasContainerHtml}
+  <script>${finalScriptContent.replace(/<\/script>/g, '<\\/script>')}
+<\/script>
+</body>
+</html>`;
+
+        const blob = new Blob([newHtmlContent.trim()], { type: 'text/html' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = 'synthwave-snapshot.html';
+        link.click();
+      });
+      
+      document.getElementById('show-code-btn').addEventListener('click', () => {
+        document.getElementById('code-content').textContent = document.documentElement.outerHTML;
+        document.getElementById('code-modal').style.display = 'flex';
+      });
+      
+      document.getElementById('close-modal-btn').addEventListener('click', () => {
+        document.getElementById('code-modal').style.display = 'none';
+      });
+      
+      document.getElementById('copy-code-btn').addEventListener('click', () => {
+        navigator.clipboard.writeText(document.getElementById('code-content').textContent).then(() => {
+          const toast = document.getElementById('toast');
+          toast.style.display = 'block';
+          setTimeout(() => { toast.style.display = 'none'; }, 2000);
+        });
+      });
+      
+      const canvasContainer = document.getElementById('canvas-container');
+      const crtCheckbox = document.getElementById('crtEffect.enabled');
+      
+      function updateCrtStyles() {
+        canvasContainer.style.setProperty('--scanline-opacity', CONFIG.crtEffect.scanlineOpacity);
+        canvasContainer.style.setProperty('--blur-amount', `${CONFIG.crtEffect.blurAmount}px`);
+      }
+      
+      if (crtCheckbox) {
+        crtCheckbox.addEventListener('change', (e) => {
+          if (e.target.checked) {
+            canvasContainer.classList.add('crt-effect');
+            updateCrtStyles();
+          } else {
+            canvasContainer.classList.remove('crt-effect');
+          }
+        });
+        
+        // Apply initial state on load
+        if (crtCheckbox.checked) {
+          canvasContainer.classList.add('crt-effect');
+          updateCrtStyles();
+        }
+      }
+      
+      const dawnCheckbox = document.getElementById('dawnMode.enabled');
+      if (dawnCheckbox) {
+        dawnCheckbox.addEventListener('change', (e) => {
+          state.dawnMode = e.target.checked;
+          if (state.dawnMode) {
+            state.dawnPhase = 0;
+            state.dawnStartTime = Date.now();
+            const initialValues = {
+              'camera.offsetY': CONFIG.camera.offsetY,
+              'sun.radius': CONFIG.sun.radius,
+              'sun.shadowBlur': CONFIG.sun.shadowBlur,
+              'sun.positionZ': CONFIG.sun.positionZ,
+              'sun.positionY': CONFIG.sun.positionY,
+              'perspective.strokeOpacityDivisor': CONFIG.perspective.strokeOpacityDivisor
+            };
+            state.dawnInitialValues = { ...initialValues };
+            state.dawnPhaseStartValues = { ...initialValues };
+          }
+        });
+      }
+      
+      // ========== PRESET MANAGEMENT ==========
+      function loadCustomPresets() {
+        const presetSelect = document.getElementById('preset-select');
+        const savedPresets = JSON.parse(localStorage.getItem('synthwave-presets') || '{}');
+        
+        // Remove only custom preset options (marked with data-custom attribute)
+        const optionsToRemove = Array.from(presetSelect.options).filter(opt => opt.dataset.custom === 'true');
+        optionsToRemove.forEach(opt => opt.remove());
+        
+        // Add saved custom presets
+        Object.keys(savedPresets).forEach(name => {
+          const option = document.createElement('option');
+          option.value = name;
+          option.textContent = name;
+          option.dataset.custom = 'true';
+          presetSelect.appendChild(option);
+        });
+      }
+      
+      function loadPreset(presetName) {
+        let presetConfig;
+        
+        // Check session presets first (imported files)
+        if (window.sessionPresets && window.sessionPresets[presetName]) {
+          presetConfig = JSON.parse(JSON.stringify(window.sessionPresets[presetName]));
+        } else if (PRESETS[presetName]) {
+          presetConfig = JSON.parse(JSON.stringify(PRESETS[presetName]));
+        } else {
+          const savedPresets = JSON.parse(localStorage.getItem('synthwave-presets') || '{}');
+          if (savedPresets[presetName]) {
+            presetConfig = savedPresets[presetName];
+          } else {
+            console.error('Preset not found:', presetName);
+            return;
+          }
+        }
+        
+        // Apply preset configuration
+        const changes = flattenConfig(presetConfig);
+        window.SynthwaveAPI.updateConfig(changes);
+        window.SynthwaveAPI.resetGrid();
+        window.SynthwaveAPI.resetSun();
+        window.SynthwaveAPI.resetBg();
+        
+        // Update UI controls
+        document.querySelectorAll('input[type="range"]').forEach(slider => {
+          const value = getConfigValue(slider.id);
+          if (value !== undefined) {
+            slider.value = value;
+            const valueSpan = document.getElementById(`${slider.id}-value`);
+            if (valueSpan) {
+              const label = slider.closest('div').querySelector('label')?.textContent || '';
+              const suffix = label.includes('Duration') ? 's' : 
+                            label.includes('Glow') || label.includes('Blur') ? 'px' : '';
+              valueSpan.textContent = `${value}${suffix}`;
+            }
+          }
+        });
+        
+        document.querySelectorAll('input[type="color"]').forEach(colorInput => {
+          const value = getConfigValue(colorInput.id);
+          if (value !== undefined) colorInput.value = value;
+        });
+        
+        document.querySelectorAll('input[type="checkbox"]').forEach(checkbox => {
+          const value = getConfigValue(checkbox.id);
+          if (value !== undefined) checkbox.checked = value;
+        });
+        
+        document.querySelectorAll('select').forEach(select => {
+          if (select.id === 'preset-select') return;
+          const value = getConfigValue(select.id);
+          if (value !== undefined) select.value = value;
+        });
+        
+        document.querySelectorAll('textarea').forEach(textarea => {
+          const value = getConfigValue(textarea.id);
+          if (value !== undefined) textarea.value = value;
+        });
+        
+        // Apply CRT and Dawn states
+        const canvasContainer = document.getElementById('canvas-container');
+        const crtCheckbox = document.getElementById('crtEffect.enabled');
+        if (crtCheckbox && presetConfig.crtEffect) {
+          const crtEnabled = getConfigValue('crtEffect.enabled');
+          crtCheckbox.checked = crtEnabled;
+          if (crtEnabled) {
+            canvasContainer.classList.add('crt-effect');
+            canvasContainer.style.setProperty('--scanline-opacity', CONFIG.crtEffect.scanlineOpacity);
+            canvasContainer.style.setProperty('--blur-amount', `${CONFIG.crtEffect.blurAmount}px`);
+          } else {
+            canvasContainer.classList.remove('crt-effect');
+          }
+        }
+        
+        state.dawnMode = false;
+        if (document.getElementById('dawnMode.enabled')) {
+          document.getElementById('dawnMode.enabled').checked = false;
+        }
+      }
+      
+      // Load preset button
+      document.getElementById('preset-select').addEventListener('change', (e) => {
+        const presetName = e.target.value;
+        loadPreset(presetName);
+        
+        const toast = document.getElementById('toast');
+        toast.textContent = `Preset "${presetName}" loaded!`;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 2000);
+      });
+      
+      // Save preset button
+      document.getElementById('save-preset-btn').addEventListener('click', () => {
+        document.getElementById('save-preset-modal').style.display = 'flex';
+        document.getElementById('preset-name-input').value = '';
+        document.getElementById('preset-name-input').focus();
+      });
+      
+      // Delete preset button
+      document.getElementById('delete-preset-btn').addEventListener('click', () => {
+        const currentPresetName = document.getElementById('preset-select').value;
+        
+        // Check if it's a default preset
+        if (PRESETS[currentPresetName]) {
+          alert('Cannot delete default presets. Please select a custom preset to delete.');
+          return;
+        }
+        
+        // Check if it's a session preset (imported)
+        const isSessionPreset = window.sessionPresets && window.sessionPresets[currentPresetName];
+        
+        // Check if it's a saved preset
+        const savedPresets = JSON.parse(localStorage.getItem('synthwave-presets') || '{}');
+        const isSavedPreset = savedPresets[currentPresetName];
+        
+        if (!isSessionPreset && !isSavedPreset) {
+          alert('Please select a custom preset to delete.');
+          return;
+        }
+        
+        // Confirm deletion
+        if (!confirm(`Are you sure you want to delete the preset "${currentPresetName}"?`)) {
+          return;
+        }
+        
+        // Delete from saved presets if it exists there
+        if (isSavedPreset) {
+          delete savedPresets[currentPresetName];
+          localStorage.setItem('synthwave-presets', JSON.stringify(savedPresets));
+        }
+        
+        // Delete from session presets if it exists there
+        if (isSessionPreset) {
+          delete window.sessionPresets[currentPresetName];
+        }
+        
+        // Reload custom presets dropdown
+        loadCustomPresets();
+        
+        // Reset to default preset
+        document.getElementById('preset-select').value = 'Default';
+        loadPreset('Default');
+        
+        const toast = document.getElementById('toast');
+        toast.textContent = `Preset "${currentPresetName}" deleted!`;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 2000);
+      });
+      
+      // Confirm save preset
+      document.getElementById('confirm-save-preset-btn').addEventListener('click', () => {
+        const presetName = document.getElementById('preset-name-input').value.trim();
+        
+        if (!presetName) {
+          alert('Please enter a preset name');
+          return;
+        }
+        
+        if (PRESETS[presetName]) {
+          alert('Cannot overwrite default presets. Please choose a different name.');
+          return;
+        }
+        
+        // Check if custom preset with same name exists
+        const savedPresets = JSON.parse(localStorage.getItem('synthwave-presets') || '{}');
+        if (savedPresets[presetName]) {
+          if (!confirm(`A preset named "${presetName}" already exists. Do you want to overwrite it?`)) {
+            return;
+          }
+        }
+        
+        const currentConfig = window.SynthwaveAPI.getConfig();
+        savedPresets[presetName] = currentConfig;
+        localStorage.setItem('synthwave-presets', JSON.stringify(savedPresets));
+        
+        document.getElementById('save-preset-modal').style.display = 'none';
+        
+        loadCustomPresets();
+        document.getElementById('preset-select').value = presetName;
+        
+        const toast = document.getElementById('toast');
+        toast.textContent = `Preset "${presetName}" saved!`;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 2000);
+      });
+      
+      // Import Preset button - loads preset from JSON file
+      document.getElementById('import-preset-btn').addEventListener('click', () => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = '.json';
+        input.onchange = (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          
+          const reader = new FileReader();
+          reader.onload = (event) => {
+            try {
+              const importedPreset = JSON.parse(event.target.result);
+              
+              if (!importedPreset.name || !importedPreset.config) {
+                alert('Invalid preset file format. Must contain "name" and "config" fields.');
+                return;
+              }
+              
+              const presetName = importedPreset.name;
+              
+              // Add to session presets (not saved to localStorage)
+              if (!window.sessionPresets) {
+                window.sessionPresets = {};
+              }
+              window.sessionPresets[presetName] = importedPreset.config;
+              
+              // Add to dropdown if not already present
+              const presetSelect = document.getElementById('preset-select');
+              let optionExists = false;
+              for (let i = 0; i < presetSelect.options.length; i++) {
+                if (presetSelect.options[i].value === presetName) {
+                  optionExists = true;
+                  break;
+                }
+              }
+              
+              if (!optionExists) {
+                const option = document.createElement('option');
+                option.value = presetName;
+                option.textContent = presetName + ' (imported)';
+                presetSelect.appendChild(option);
+              }
+              
+              // Load the preset
+              presetSelect.value = presetName;
+              loadPreset(presetName);
+              
+              const toast = document.getElementById('toast');
+              toast.textContent = `Preset "${presetName}" imported and loaded!`;
+              toast.style.display = 'block';
+              setTimeout(() => { toast.style.display = 'none'; }, 2000);
+            } catch (error) {
+              alert('Error loading preset file: ' + error.message);
+            }
+          };
+          reader.readAsText(file);
+        };
+        input.click();
+      });
+      
+      // Export Preset button - exports current config to JSON file
+      document.getElementById('export-preset-btn').addEventListener('click', () => {
+        const currentConfig = window.SynthwaveAPI.getConfig();
+        const currentPresetName = document.getElementById('preset-select').value;
+        
+        const exportData = {
+          name: currentPresetName,
+          config: currentConfig,
+          exportDate: new Date().toISOString()
+        };
+        
+        const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `synthwave-preset-${currentPresetName.replace(/\s+/g, '-').toLowerCase()}.json`;
+        link.click();
+        
+        // Cleanup: revoke ObjectURL after download
+        setTimeout(() => URL.revokeObjectURL(url), 100);
+        
+        const toast = document.getElementById('toast');
+        toast.textContent = `Preset "${currentPresetName}" exported!`;
+        toast.style.display = 'block';
+        setTimeout(() => { toast.style.display = 'none'; }, 2000);
+      });
+      
+      // Cancel save preset
+      document.getElementById('cancel-save-preset-btn').addEventListener('click', () => {
+        document.getElementById('save-preset-modal').style.display = 'none';
+      });
+      
+      // Close modal on Escape key
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && document.getElementById('save-preset-modal').style.display === 'flex') {
+          document.getElementById('save-preset-modal').style.display = 'none';
+        }
+      });
+      
+      // Load custom presets on init
+      loadCustomPresets();
+      
+      // ========== SIDEBAR TOGGLE ==========
+      const sidebarTrigger = document.getElementById('sidebar-trigger');
+      const showBtn = document.getElementById('show-sidebar-btn');
+      const hideBtnElement = document.getElementById('hide-sidebar-btn');
+      let sidebarHidden = false;
+      
+      // Load saved state (without auto-fullscreen on page load)
+      const savedState = localStorage.getItem('sidebar-hidden');
+      if (savedState === 'true') {
+        sidebar.classList.add('sidebar-hidden');
+        sidebarTrigger.classList.add('active');
+        sidebarHidden = true;
+        // Note: fullscreen can only be triggered by user interaction
+      }
+      
+      function toggleSidebar(hide) {
+        sidebarHidden = hide;
+        if (hide) {
+          sidebar.classList.add('sidebar-hidden');
+          sidebarTrigger.classList.add('active');
+          // Enter fullscreen
+          const canvasContainer = document.getElementById('canvas-container');
+          if (canvasContainer.requestFullscreen) {
+            canvasContainer.requestFullscreen().catch(err => {
+              console.log('Fullscreen request failed:', err);
+            });
+          } else if (canvasContainer.webkitRequestFullscreen) {
+            canvasContainer.webkitRequestFullscreen();
+          } else if (canvasContainer.msRequestFullscreen) {
+            canvasContainer.msRequestFullscreen();
+          }
+        } else {
+          sidebar.classList.remove('sidebar-hidden');
+          sidebarTrigger.classList.remove('active');
+          // Exit fullscreen
+          if (document.fullscreenElement || document.webkitFullscreenElement || document.msFullscreenElement) {
+            if (document.exitFullscreen) {
+              document.exitFullscreen();
+            } else if (document.webkitExitFullscreen) {
+              document.webkitExitFullscreen();
+            } else if (document.msExitFullscreen) {
+              document.msExitFullscreen();
+            }
+          }
+        }
+        localStorage.setItem('sidebar-hidden', hide);
+      }
+      
+      // Hide button click
+      hideBtnElement.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleSidebar(true);
+      });
+      
+      // Show button click
+      showBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleSidebar(false);
+      });
+      
+      // Keyboard shortcut: H to toggle
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'h' || e.key === 'H') {
+          const activeEl = document.activeElement;
+          const isTyping = activeEl.tagName === 'INPUT' || 
+                          activeEl.tagName === 'TEXTAREA' ||
+                          activeEl.isContentEditable;
+          if (!isTyping) {
+            e.preventDefault();
+            toggleSidebar(!sidebarHidden);
+          }
+        }
+      });
+      
+      // Handle manual fullscreen exit (ESC key)
+      document.addEventListener('fullscreenchange', () => {
+        if (!document.fullscreenElement && sidebarHidden) {
+          toggleSidebar(false);
+        }
+      });
+      
+      document.addEventListener('webkitfullscreenchange', () => {
+        if (!document.webkitFullscreenElement && sidebarHidden) {
+          toggleSidebar(false);
+        }
+      });
+      
+      document.addEventListener('msfullscreenchange', () => {
+        if (!document.msFullscreenElement && sidebarHidden) {
+          toggleSidebar(false);
+        }
+      });
+    }
+    
+    // ========== CLEANUP FUNCTION ==========
+    function cleanup() {
+      // Cancel animation frame
+      if (state.animationId) {
+        cancelAnimationFrame(state.animationId);
+        state.animationId = null;
+      }
+      
+      // Remove audio event listeners
+      if (state.audio) {
+        // Clone and replace to remove all listeners
+        const oldAudio = state.audio;
+        state.audio = oldAudio.cloneNode(false);
+        
+        // Or manually remove known listeners (better approach)
+        // Note: cloneNode removes all listeners automatically
+      }
+      
+      // Revoke all ObjectURLs from playlist
+      if (state.playlist && state.playlist.length > 0) {
+        state.playlist.forEach(track => {
+          if (track.url && track.url.startsWith('blob:')) {
+            URL.revokeObjectURL(track.url);
+          }
+        });
+      }
+    }
+    
+    // Add cleanup on page unload
+    window.addEventListener('beforeunload', cleanup);
+
+    document.addEventListener('DOMContentLoaded', () => {
+      initUI();
+      init();
+    });
+  </script>
+</body>
+
+</html>
